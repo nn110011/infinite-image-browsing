@@ -470,6 +470,21 @@ const editPromptAndReload = async () => {
   }
 }
 
+// Items that act inside this panel are handled here; the rest go to the parent like before.
+const onActionMenuClick = (e: MenuInfo) => {
+  switch (e.key) {
+    case 'copyPrompt':
+      return copy2clipboardI18n(imageGenInfo.value)
+    case 'copyPositivePrompt':
+      return copyPositivePrompt()
+    case 'aiAnalyzeTags':
+      return analyzeTagsWithAI()
+    case 'tiktokView':
+      return onTiktokViewClick()
+    default:
+      emit('contextMenuClick', e, props.file, props.idx)
+  }
+}
 </script>
 
 <template>
@@ -525,7 +540,7 @@ const editPromptAndReload = async () => {
           <a-dropdown :trigger="['hover']" :get-popup-container="getParNode">
             <a-button>{{ t('openContextMenu') }}</a-button>
             <template #overlay>
-              <a-menu @click="emit('contextMenuClick', $event, file, idx)">
+              <a-menu @click="onActionMenuClick">
                 <template v-if="global.conf?.launch_mode !== 'server'">
                   <a-menu-item key="send2txt2img">{{ $t('sendToTxt2img') }}</a-menu-item>
                   <a-menu-item key="send2img2img">{{ $t('sendToImg2img') }}</a-menu-item>
@@ -569,32 +584,23 @@ const editPromptAndReload = async () => {
                 <a-menu-item key="copyPreviewUrl">{{ $t('copySourceFilePreviewLink') }}</a-menu-item>
                 <a-menu-item key="copyFilePath">{{ $t('copyFilePath') }}</a-menu-item>
                 <a-menu-divider />
-                <a-menu-item key="tiktokView" @click="onTiktokViewClick">{{ $t('tiktokView') }}</a-menu-item>
+                <a-menu-item key="download">{{ $t('download') }}</a-menu-item>
+                <template v-if="imageGenInfo">
+                  <a-menu-item key="copyPrompt">{{ $t('copyPrompt') }}</a-menu-item>
+                  <a-menu-item key="copyPositivePrompt">{{ $t('copyPositivePrompt') }}</a-menu-item>
+                  <a-menu-item key="aiAnalyzeTags" v-if="global.conf?.all_custom_tags?.length" :disabled="analyzingTags">
+                    {{ $t('aiAnalyzeTags') }}
+                  </a-menu-item>
+                </template>
+                <a-menu-item key="tiktokView">{{ $t('tiktokView') }}</a-menu-item>
               </a-menu>
             </template>
           </a-dropdown>
-          <AButton @click="emit('contextMenuClick', { key: 'download' } as MenuInfo, props.file, props.idx)">{{
-            $t('download') }}</AButton>
-          <a-button @click="copy2clipboardI18n(imageGenInfo)" v-if="imageGenInfo">{{
-            $t('copyPrompt')
-          }}</a-button>
-          <a-button @click="copyPositivePrompt" v-if="imageGenInfo">{{
-            $t('copyPositivePrompt')
-          }}</a-button>
-          <a-button 
-            @click="analyzeTagsWithAI"
-            :loading="analyzingTags"
-            v-if="imageGenInfo && global.conf?.all_custom_tags?.length"
-          >
-            {{ $t('aiAnalyzeTags') }}
+          <a-button v-if="global.conf?.launch_mode !== 'server'"
+            @click="emit('contextMenuClick', { key: 'send2txt2img' } as MenuInfo, props.file, props.idx)">
+            {{ $t('sendToTxt2img') }}
           </a-button>
-          <a-button 
-            @click="onTiktokViewClick" 
-            @touchstart.prevent="onTiktokViewClick"
-            type="default"
-          >
-            {{ $t('tiktokView') }}
-          </a-button>         <a-button
+          <a-button
             @click="editPromptAndReload"
           >
             <template #icon><EditOutlined /></template>
