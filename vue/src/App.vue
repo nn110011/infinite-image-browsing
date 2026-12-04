@@ -12,6 +12,7 @@ import { initBackgroundMaintenance } from '@/composables/useBackgroundMaintenanc
 import OrganizePreview from '@/page/OrganizeFiles/OrganizePreview.vue'
 import SmartOrganizeConfigModal from '@/components/SmartOrganizeConfigModal.vue'
 import PromptEditorModal from '@/components/PromptEditorModal.vue'
+import RegenerateModal from '@/components/RegenerateModal.vue'
 import { Dict, createReactiveQueue, globalEvents, useGlobalEventListen } from './util'
 import { resolveQueryActions } from './queryActions'
 import { refreshTauriConf, tauriConf } from './util/tauriAppConf'
@@ -313,6 +314,7 @@ onMounted(async () => {
 
   <!-- Prompt Editor Modal (自包含组件，通过全局事件控制) -->
   <PromptEditorModal />
+  <RegenerateModal />
 
   <!-- Fullscreen Loading for Moving Files -->
   <div v-if="isMovingFiles" class="moving-files-overlay">

@@ -87,6 +87,132 @@ Promise.resolve().then(async () => {
   const IIB_container_id = [Date.now(), Math.random()].join()
   window.IIB_container_id = IIB_container_id
   const imgTransferBus = new BroadcastChannel('iib-image-transfer-bus')
+
+  /**
+   * Regenerate in txt2img with an edited infotext, without leaving IIB.
+   * If "Generate forever" is running, it is paused, the running job is allowed to finish,
+   * the regenerate job runs with the edited parameters, the previous txt2img settings
+   * are put back and "Generate forever" is resumed.
+   */
+  let regenerateQueue = Promise.resolve()
+  const postRegenStatus = (data, status, detail) => {
+    imgTransferBus.postMessage({ event: 'regenerate_status', reqId: data.reqId, status, detail })
+  }
+  const waitFor = async (check, timeout = 60_000, interval = 200) => {
+    const start = Date.now()
+    while (!check()) {
+      if (Date.now() - start > timeout) {
+        throw new Error('timeout')
+      }
+      await delay(interval)
+    }
+  }
+  const isGenerating = () => {
+    const interrupt = gradioApp().querySelector('#txt2img_interrupt')
+    return !!interrupt && interrupt.style.display !== 'none' && interrupt.style.display !== ''
+  }
+  const getForeverTimer = () => {
+    try {
+      // eslint-disable-next-line no-undef
+      return regen_txt2img
+    } catch (e) {
+      return null
+    }
+  }
+  const pauseForever = () => {
+    const timer = getForeverTimer()
+    if (timer == null) {
+      return false
+    }
+    clearInterval(timer)
+    // eslint-disable-next-line no-undef
+    regen_txt2img = null
+    return true
+  }
+  const resumeForever = () => {
+    // same loop as "Generate forever" in webui's contextMenus.js, so its "Cancel generate forever" still stops it
+    try {
+      // eslint-disable-next-line no-undef
+      if (regen_txt2img != null || regen_img2img != null) {
+        return
+      }
+      const generate = gradioApp().querySelector('#txt2img_generate')
+      const interrupt = gradioApp().querySelector('#txt2img_interrupt')
+      // eslint-disable-next-line no-undef
+      regen_txt2img = setInterval(() => {
+        if (interrupt.style.display == 'none') {
+          generate.click()
+          interrupt.style.display = 'block'
+        }
+      }, 500)
+    } catch (e) {
+      console.error('iib: failed to resume generate forever', e)
+    }
+  }
+  const getTextarea = (id) => gradioApp().querySelector(`#${id} textarea`)
+  const setTextbox = (id, value) => {
+    const el = getTextarea(id)
+    el.value = value
+    updateInput(el)
+  }
+  const getNumber = (id) => gradioApp().querySelector(`#${id} input[type=number]`)?.value ?? null
+  const setNumber = (id, value) => {
+    const el = gradioApp().querySelector(`#${id} input[type=number]`)
+    if (!el) return
+    el.value = value
+    updateInput(el)
+  }
+  // click a hidden step button and wait for it to write a new value to iib_hidden_regen_seq
+  const runStep = async (btnId, step) => {
+    const before = getTextarea('iib_hidden_regen_seq').value
+    gradioApp().querySelector(`#${btnId}`).click()
+    await waitFor(() => {
+      const v = getTextarea('iib_hidden_regen_seq').value
+      return v !== before && v.startsWith(step + ':')
+    }, 30_000, 100)
+  }
+
+  const regenerateTxt2img = async (data) => {
+    if (!gradioApp().querySelector('#iib_hidden_regen_paste')) {
+      throw new Error('regenerate components are missing, restart the webui')
+    }
+    const wasForever = pauseForever()
+    try {
+      if (isGenerating()) {
+        postRegenStatus(data, 'waiting')
+        await waitFor(() => !isGenerating(), 24 * 3600_000, 500)
+        await delay(300)
+      }
+      postRegenStatus(data, 'generating')
+      await runStep('iib_hidden_regen_snapshot', 'snapshot')
+      // batch count is not a paste field, so the snapshot does not cover it: keep it here
+      const prevBatchCount = getNumber('txt2img_batch_count')
+      try {
+        // empty the prompt so that the paste is known to be done once it is filled again
+        setTextbox('txt2img_prompt', '')
+        setTextbox('iib_hidden_regen_info', data.info)
+        await delay(100)
+        gradioApp().querySelector('#iib_hidden_regen_paste').click()
+        await waitFor(() => getTextarea('txt2img_prompt').value !== '', 30_000, 100)
+        await delay(500)
+        if (data.batchCount) setNumber('txt2img_batch_count', data.batchCount)
+        if (data.batchSize) setNumber('txt2img_batch_size', data.batchSize)
+        await delay(300)
+        gradioApp().querySelector('#txt2img_generate').click()
+        await waitFor(() => isGenerating(), 10_000, 100)
+        await waitFor(() => !isGenerating(), 24 * 3600_000, 500)
+      } finally {
+        await runStep('iib_hidden_regen_restore', 'restore')
+        if (prevBatchCount != null) setNumber('txt2img_batch_count', prevBatchCount)
+      }
+      postRegenStatus(data, 'done')
+    } finally {
+      if (wasForever) {
+        await delay(300)
+        resumeForever()
+      }
+    }
+  }
   imgTransferBus.addEventListener('message', async (ev) => {
     const data = ev.data
     if (
@@ -114,6 +240,13 @@ Promise.resolve().then(async () => {
         }
         wrap.scrollIntoView()
         wrap.dispatchEvent(await createPasteEvent(data.url))
+        break
+      }
+      case 'regenerate_txt2img': {
+        regenerateQueue = regenerateQueue.then(() => regenerateTxt2img(data)).catch((e) => {
+          console.error('iib regenerate failed', e)
+          postRegenStatus(data, 'error', String(e?.message ?? e))
+        })
         break
       }
       case 'send_to_outpaint': {

@@ -1,1 +1,0 @@
-import{bp as t,b9 as i,et as f,bd as n}from"./index-d465bb36.js";function p(e,s,r){if(!t(r))return!1;var a=typeof s;return(a=="number"?i(r)&&f(s,r.length):a=="string"&&s in r)?n(r[s],e):!1}export{p as i};

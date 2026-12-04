@@ -5,6 +5,7 @@ from scripts.iib.tool import read_sd_webui_gen_info_from_image, replace_prompt_w
 from PIL import Image
 from scripts.iib.logger import logger
 
+import time
 from fastapi import FastAPI
 import gradio as gr
 from modules.shared import cmd_opts
@@ -12,6 +13,63 @@ from modules.shared import cmd_opts
 """
 api函数声明和启动分离方便另外一边被外部调用
 """
+
+
+def setup_regenerate_components():
+    """
+    Hidden components used by the "Regenerate" action (driven by javascript/index.js):
+    - snapshot: keeps the txt2img fields that a paste can change, so they can be put back afterwards
+    - paste: pastes an infotext into txt2img without switching tabs
+    - restore: puts the snapshot back
+    Each step writes a new value to iib_hidden_regen_seq so the page can tell when it has finished.
+    """
+    fields = (send.paste_fields.get("txt2img") or {}).get("fields")
+    override_settings = (send.paste_fields.get("txt2img") or {}).get("override_settings_component")
+    if not fields or not hasattr(send, "connect_paste"):
+        return
+
+    comps = []
+    for comp, _ in fields:
+        # containers (Group/Accordion) carry no value; index-typed choices do not round-trip
+        if not isinstance(comp, gr.components.Component) or getattr(comp, "type", None) == "index":
+            continue
+        if comp is override_settings or any(c is comp for c in comps):
+            continue
+        comps.append(comp)
+    if override_settings is not None:
+        comps.append(override_settings)
+
+    snapshot_state = gr.State(None)
+    seq = gr.Textbox(elem_id="iib_hidden_regen_seq")
+    regen_info = gr.Textbox(elem_id="iib_hidden_regen_info")
+    snapshot_btn = gr.Button("snapshot", elem_id="iib_hidden_regen_snapshot")
+    paste_btn = gr.Button("paste", elem_id="iib_hidden_regen_paste")
+    restore_btn = gr.Button("restore", elem_id="iib_hidden_regen_restore")
+
+    def stamp(step):
+        return f"{step}:{time.time()}"
+
+    def snapshot(*values):
+        return list(values), stamp("snapshot")
+
+    snapshot_btn.click(
+        snapshot, inputs=comps, outputs=[snapshot_state, seq], show_progress=False
+    )
+
+    def restore(values):
+        if values is None:
+            return [gr.skip() for _ in comps] + [stamp("restore")]
+        res = list(values)
+        if override_settings is not None:
+            v = res[-1] or []
+            res[-1] = gr.update(value=v, choices=v, visible=bool(v))
+        return res + [stamp("restore")]
+
+    restore_btn.click(
+        restore, inputs=[snapshot_state], outputs=comps + [seq], show_progress=False
+    )
+
+    send.connect_paste(paste_btn, fields, regen_info, override_settings, "txt2img")
 
 
 def on_ui_tabs():
@@ -66,6 +124,7 @@ def on_ui_tabs():
                                 source_text_component=img_file_info,
                             )
                         )
+                setup_regenerate_components()
 
         return (
             (

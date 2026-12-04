@@ -6,7 +6,8 @@ import { useWatchDocument } from 'vue3-ts-util'
 import {
   createReactiveQueue,
   isImageFile,
-  copy2clipboardI18n} from '@/util'
+  copy2clipboardI18n,
+  globalEvents} from '@/util'
 import { type FileNodeInfo, deleteFiles } from '@/api/files'
 import { last, range, uniqueId } from 'lodash-es'
 import * as Path from '@/util/path'
@@ -226,6 +227,12 @@ export function useFileItemActions (
         return copyImgTo('txt2img')
       case 'sendTemplate2txt2img':
         return copyImgTo('txt2img', true)
+      case 'regenerate':
+        globalEvents.emit('openRegenerateModal', { file })
+        return
+      case 'regenerateWithTemplate':
+        globalEvents.emit('openRegenerateModal', { file, withTemplate: true })
+        return
       case 'send2img2img':
         return copyImgTo('img2img')
       case 'send2inpaint':

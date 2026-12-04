@@ -607,6 +607,14 @@ const onActionMenuClick = (e: MenuInfo) => {
             @click="emit('contextMenuClick', { key: 'sendTemplate2txt2img' } as MenuInfo, props.file, props.idx)">
             {{ $t('sendTemplateToTxt2img') }}
           </a-button>
+          <a-button v-if="global.conf?.launch_mode !== 'server'"
+            @click="emit('contextMenuClick', { key: 'regenerate' } as MenuInfo, props.file, props.idx)">
+            {{ $t('regenerate') }}
+          </a-button>
+          <a-button v-if="global.conf?.launch_mode !== 'server' && hasPromptTemplate"
+            @click="emit('contextMenuClick', { key: 'regenerateWithTemplate' } as MenuInfo, props.file, props.idx)">
+            {{ $t('regenerateWithTemplate') }}
+          </a-button>
           <a-button
             @click="editPromptAndReload"
           >
