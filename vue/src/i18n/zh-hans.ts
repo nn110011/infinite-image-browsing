@@ -670,7 +670,6 @@ export const zhHans = {
   regenerate: '重新生成',
   regenerateWithTemplate: '重新生成 + 模板',
   regenerateNoTemplate: '此图像没有 Dynamic Prompts 模板',
-  regenerateTitle: '重新生成 - {name}',
   regenerateParams: '参数',
   regenerateRandomSeed: '随机种子 (Seed: -1)',
   regenerateStart: '生成',

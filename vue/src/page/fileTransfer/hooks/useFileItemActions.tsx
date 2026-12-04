@@ -228,10 +228,50 @@ export function useFileItemActions (
       case 'sendTemplate2txt2img':
         return copyImgTo('txt2img', true)
       case 'regenerate':
-        globalEvents.emit('openRegenerateModal', { file })
-        return
       case 'regenerateWithTemplate':
-        globalEvents.emit('openRegenerateModal', { file, withTemplate: true })
+        // the list goes along so that left/right arrows in the dialog move to the other images
+        globalEvents.emit('openRegenerateModal', {
+          file,
+          withTemplate: e.key === 'regenerateWithTemplate',
+          files: sortedFiles.value.slice(),
+          idx,
+          // the fullscreen view follows the image the dialog was left on
+          onClose: (fullpath?: string) => {
+            if (!previewing.value) return
+            if (!sortedFiles.value.length) {
+              // every image was deleted in the dialog
+              previewing.value = false
+              return
+            }
+            const i = fullpath ? sortedFiles.value.findIndex((v) => v.fullpath === fullpath) : -1
+            previewIdx.value = i >= 0 ? i : Math.min(previewIdx.value, sortedFiles.value.length - 1)
+          },
+          // Delete key in the dialog: same confirmation and removal as "Delete" here, for one file
+          onDelete: async (target: { name: string, fullpath: string }) => {
+            const ok = global.ignoredConfirmActions.deleteOneOnly || await new Promise<boolean>((resolve) => {
+              Modal.confirm({
+                title: t('confirmDelete'),
+                maskClosable: true,
+                width: '60vw',
+                content: () =>
+                  <div>
+                    <ol style={{ maxHeight: '50vh', overflow: 'auto' }}>
+                      <li>{target.name}</li>
+                    </ol>
+                    <Checkbox v-model:checked={global.ignoredConfirmActions.deleteOneOnly}>{t('deleteOneOnlySkipConfirm')} ({t('resetOnGlobalSettingsPage')})</Checkbox>
+                  </div>,
+                onOk: () => resolve(true),
+                onCancel: () => resolve(false),
+                afterClose: () => resolve(false)
+              })
+            })
+            if (!ok) return false
+            await deleteFiles([target.fullpath])
+            message.success(t('deleteSuccess'))
+            events.emit('removeFiles', { paths: [target.fullpath], loc: currLocation.value })
+            return true
+          }
+        })
         return
       case 'send2img2img':
         return copyImgTo('img2img')

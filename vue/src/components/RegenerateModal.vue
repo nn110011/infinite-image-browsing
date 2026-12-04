@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useLocalStorage } from '@vueuse/core'
 import { message } from 'ant-design-vue'
 import { t } from '@/i18n'
-import { getImageGenerationInfo } from '@/api'
-import { useGlobalEventListen } from '@/util'
+import { apiBase, getImageGenerationInfo } from '@/api'
+import { useGlobalEventListen, isImageFile } from '@/util'
 
 /**
  * Regenerate: edit the prompt/parameters of an image and generate it in txt2img.
@@ -17,6 +17,7 @@ const imgTransferBus = new BroadcastChannel('iib-image-transfer-bus')
 
 const show = ref(false)
 const fileName = ref('')
+const imageUrl = ref('')
 const positivePrompt = ref('')
 const negativePrompt = ref('')
 const params = ref('')
@@ -29,6 +30,27 @@ const positiveHeight = useLocalStorage('iib://regenerate_positive_height', '40vh
 const rememberPositiveHeight = (e: MouseEvent) => {
   const el = e.target as HTMLElement
   if (el?.offsetHeight) positiveHeight.value = `${el.offsetHeight}px`
+}
+// width of the image pane in % of the dialog, set by dragging the bar between image and editor
+const imageRatio = useLocalStorage('iib://regenerate_image_ratio', 45)
+const layoutEl = ref<HTMLElement>()
+const dragging = ref(false)
+const startResize = (e: MouseEvent) => {
+  e.preventDefault()
+  dragging.value = true
+  const onMove = (ev: MouseEvent) => {
+    const rect = layoutEl.value?.getBoundingClientRect()
+    if (!rect?.width) return
+    const ratio = ((ev.clientX - rect.left) / rect.width) * 100
+    imageRatio.value = Math.round(Math.min(80, Math.max(15, ratio)) * 10) / 10
+  }
+  const onUp = () => {
+    dragging.value = false
+    window.removeEventListener('mousemove', onMove)
+    window.removeEventListener('mouseup', onUp)
+  }
+  window.addEventListener('mousemove', onMove)
+  window.addEventListener('mouseup', onUp)
 }
 const toBatchValue = (v: unknown) => Math.min(100, Math.max(1, Math.floor(Number(v) || 1)))
 
@@ -172,28 +194,123 @@ const buildInfotext = () => {
   return `${positivePrompt.value.trim()}\nNegative prompt: ${negativePrompt.value.trim()}\n${p}`.trim()
 }
 
-useGlobalEventListen('openRegenerateModal', async (data: { file: { name: string, fullpath: string }, withTemplate?: boolean }) => {
-  fileName.value = data.file.name
+type RegenFile = { name: string, fullpath: string, date?: string }
+
+// images of the view the dialog was opened from: left/right arrows move through them
+let navFiles: RegenFile[] = []
+let navIdx = -1
+let withTemplate = false
+let loadSeq = 0
+let onClose: ((fullpath?: string) => void) | undefined
+let onDelete: ((file: RegenFile) => Promise<boolean>) | undefined
+let deleting = false
+
+const loadFile = async (file: RegenFile) => {
+  const seq = ++loadSeq
+  fileName.value = file.name
+  // same url as toRawFileUrl (util/file); the date makes a rewritten file load again
+  imageUrl.value = `${apiBase.value}/file?path=${encodeURIComponent(file.fullpath)}` +
+    (file.date ? `&t=${encodeURIComponent(file.date)}` : '')
   let info = ''
   try {
-    info = await getImageGenerationInfo(data.file.fullpath)
+    info = await getImageGenerationInfo(file.fullpath)
   } catch (error) {
     console.error('Failed to fetch prompt:', error)
   }
+  if (seq !== loadSeq) return // a later image was chosen meanwhile
   const parts = splitInfotext(info ?? '')
   positivePrompt.value = parts.prompt
   negativePrompt.value = parts.negativePrompt
   params.value = parts.params
-  if (data.withTemplate) {
+  if (withTemplate) {
     const tpl = readTemplates(parts.params)
     if (tpl.positive === undefined && tpl.negative === undefined) {
-      message.info(t('regenerateNoTemplate'))
+      message.info({ content: t('regenerateNoTemplate'), key: 'iib-regenerate-no-template' })
     }
     positivePrompt.value = addTemplateComments(parts.prompt, tpl.positive)
     negativePrompt.value = addTemplateComments(parts.negativePrompt, tpl.negative)
   }
+}
+
+useGlobalEventListen('openRegenerateModal', async (data: {
+  file: RegenFile, withTemplate?: boolean, files?: RegenFile[], idx?: number,
+  onClose?: (fullpath?: string) => void, onDelete?: (file: RegenFile) => Promise<boolean>
+}) => {
+  withTemplate = !!data.withTemplate
+  onClose = data.onClose
+  onDelete = data.onDelete
+  navFiles = data.files ?? [data.file]
+  navIdx = navFiles[data.idx ?? -1]?.fullpath === data.file.fullpath
+    ? data.idx!
+    : navFiles.findIndex((f) => f.fullpath === data.file.fullpath)
+  await loadFile(data.file)
   show.value = true
 })
+
+watch(show, (v) => {
+  if (v) return
+  const file = navFiles[navIdx]
+  const cb = onClose
+  onClose = undefined
+  onDelete = undefined
+  cb?.(file?.fullpath)
+})
+
+const moveImage = (step: 1 | -1) => {
+  let next = navIdx + step
+  while (navFiles[next] && !isImageFile(navFiles[next].name)) next += step
+  if (!navFiles[next]) return
+  navIdx = next
+  loadFile(navFiles[next])
+}
+
+// Delete key: delete the image shown, then show the next one (the previous one at the end)
+const deleteCurrent = async () => {
+  const file = navFiles[navIdx]
+  if (!file || !onDelete || deleting) return
+  deleting = true
+  try {
+    if (!(await onDelete(file))) return
+  } catch (error) {
+    console.error('Failed to delete:', error)
+    return
+  } finally {
+    deleting = false
+  }
+  if (navFiles[navIdx]?.fullpath !== file.fullpath) return // moved meanwhile
+  navFiles = navFiles.filter((f) => f.fullpath !== file.fullpath)
+  let next = Math.min(navIdx, navFiles.length - 1)
+  while (navFiles[next] && !isImageFile(navFiles[next].name)) next++
+  if (!navFiles[next]) {
+    next = Math.min(navIdx, navFiles.length) - 1
+    while (navFiles[next] && !isImageFile(navFiles[next].name)) next--
+  }
+  if (!navFiles[next]) {
+    navIdx = -1
+    show.value = false
+    return
+  }
+  navIdx = next
+  loadFile(navFiles[next])
+}
+
+// left/right arrows switch the image and Delete deletes it, except while typing in a field
+// (there they move the text cursor / delete text).
+// Capture on window, so the fullscreen view behind the dialog does not react as well.
+const onNavKey = (e: KeyboardEvent) => {
+  if (!show.value || !['ArrowLeft', 'ArrowRight', 'Delete'].includes(e.key)) return
+  if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return
+  const el = e.target as HTMLElement | null
+  if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return
+  // keys of the delete confirmation dialog are its own
+  if (deleting) return
+  e.preventDefault()
+  e.stopPropagation()
+  if (e.key === 'Delete') deleteCurrent()
+  else moveImage(e.key === 'ArrowRight' ? 1 : -1)
+}
+onMounted(() => window.addEventListener('keydown', onNavKey, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onNavKey, true))
 
 const statusText: Record<string, () => string> = {
   waiting: () => t('regenerateWaiting'),
@@ -241,10 +358,22 @@ const handleGenerate = () => {
 </script>
 
 <template>
-  <a-modal v-model:visible="show" :title="t('regenerateTitle', { name: fileName })" :width="'70vw'"
-    :footer="null" :maskClosable="true" destroyOnClose :style="{ top: '16px', paddingBottom: 0 }">
-    <div class="regenerate-modal" @wheel.stop @keydown.stop @keyup.stop @keypress.stop
+  <!-- no title bar, to leave the height to the image and the prompt: the file name is next to Parameters.
+       Closed by Cancel, Esc or a click outside -->
+  <a-modal v-model:visible="show" :width="'96vw'" :closable="false"
+    :footer="null" :maskClosable="true" destroyOnClose :style="{ top: '16px', paddingBottom: 0 }"
+    :bodyStyle="{ padding: '16px' }">
+    <!-- the source image on the left, the editor on the right -->
+    <div class="regen-layout" ref="layoutEl" :class="{ dragging }" @wheel.stop @keydown.stop @keyup.stop @keypress.stop
       @keydown.ctrl.enter.prevent="handleGenerate" @keydown.meta.enter.prevent="handleGenerate">
+    <template v-if="imageUrl">
+      <div class="regen-image" :style="{ flexBasis: `${imageRatio}%` }">
+        <img :src="imageUrl" :alt="fileName" />
+      </div>
+      <!-- drag to change the width of the image and the editor -->
+      <div class="regen-splitter" @mousedown="startResize" />
+    </template>
+    <div class="regenerate-modal">
       <div class="regen-scroll">
       <div class="editor-section">
         <div class="section-label">{{ t('positivePrompt') }}</div>
@@ -257,7 +386,10 @@ const handleGenerate = () => {
         <a-textarea v-model:value="negativePrompt" :autoSize="{ minRows: 2, maxRows: 6 }" />
       </div>
       <div class="editor-section">
-        <div class="section-label">{{ t('regenerateParams') }}</div>
+        <div class="section-label params-label">
+          <span>{{ t('regenerateParams') }}</span>
+          <span class="file-name" :title="fileName">filename: {{ fileName }}</span>
+        </div>
         <a-textarea v-model:value="params" :autoSize="{ minRows: 2, maxRows: 8 }" />
       </div>
       </div>
@@ -272,17 +404,86 @@ const handleGenerate = () => {
         <a-button type="primary" @click="handleGenerate" title="Ctrl+Enter">{{ t('regenerateStart') }}</a-button>
       </div>
     </div>
+    </div>
   </a-modal>
 </template>
 
 <style scoped lang="scss">
 // the dialog fills the window height; the fields scroll, the buttons below them stay in view
+.regen-layout {
+  display: flex;
+  height: calc(100vh - 64px);
+  min-height: 300px;
+}
+
+.params-label {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+
+  .file-name {
+    flex: 1;
+    min-width: 0;
+    text-align: right;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 400;
+    color: var(--zp-secondary);
+    user-select: text;
+  }
+}
+
+.regen-layout.dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.regen-splitter {
+  flex: 0 0 16px;
+  cursor: col-resize;
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 7px;
+    width: 2px;
+    border-radius: 1px;
+    background: var(--zp-secondary-variant-background);
+  }
+
+  &:hover::after,
+  .dragging &::after {
+    background: var(--zp-primary);
+  }
+}
+
+.regen-image {
+  flex: 0 0 45%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--zp-secondary-background);
+  border-radius: 4px;
+  overflow: hidden;
+
+  img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+}
+
 .regenerate-modal {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  height: calc(100vh - 130px);
-  min-height: 300px;
 }
 
 .regen-scroll {

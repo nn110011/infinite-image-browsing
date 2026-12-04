@@ -692,7 +692,6 @@ You can specify which snapshot to restore to when starting IIB in the global set
   regenerate: 'Regenerate',
   regenerateWithTemplate: 'Regen + Template',
   regenerateNoTemplate: 'This image has no Dynamic Prompts template',
-  regenerateTitle: 'Regenerate - {name}',
   regenerateParams: 'Parameters',
   regenerateRandomSeed: 'Random seed (Seed: -1)',
   regenerateStart: 'Generate',
