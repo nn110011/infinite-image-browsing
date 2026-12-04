@@ -679,6 +679,21 @@ def replace_prompt_with_template(info: str) -> Optional[str]:
     return text + "\n" + lastline
 
 
+def set_random_seed(info: str) -> str:
+    """Return the infotext with its "Seed" parameter set to -1, so pasting it gives a random seed.
+
+    Only the parameters line (the last line) is changed, and only the "Seed" key, not
+    "Variation seed" and the like. An infotext without a seed is returned unchanged.
+    """
+    if not info:
+        return info
+    *lines, lastline = info.rstrip("\n").split("\n")
+    if len(re_param.findall(lastline)) < 3:
+        return info
+    lastline = re.sub(r"(^|,\s*)Seed:\s*-?\d+", r"\1Seed: -1", lastline, count=1)
+    return "\n".join([*lines, lastline])
+
+
 def parse_generation_parameters(x: str):
     res = {}
     prompt = ""

@@ -3,7 +3,7 @@ import type { Tag } from '@/api/db'
 import type { FileNodeInfo } from '@/api/files'
 import TransferFolderMenuItem from '@/page/fileTransfer/TransferFolderMenuItem.vue'
 import type { MenuInfo } from 'ant-design-vue/lib/menu/src/interface'
-import { isMediaFile } from '@/util'
+import { isImageFile, isMediaFile } from '@/util'
 import { StarFilled, StarOutlined } from '@/icon'
 import { useGlobalStore } from '@/store/useGlobalStore'
 import { computed } from 'vue'
@@ -49,6 +49,8 @@ const tags = computed(() => {
         <a-menu-divider />
         <template v-if="global.conf?.launch_mode !== 'server'">
           <a-menu-item key="send2txt2img">{{ $t('sendToTxt2img') }}</a-menu-item>
+          <!-- images without a Dynamic Prompts template get their prompt as is (the seed is still -1) -->
+          <a-menu-item key="sendTemplate2txt2img" v-if="isImageFile(file.name)">{{ $t('sendTemplateToTxt2img') }}</a-menu-item>
           <a-menu-item key="send2img2img">{{ $t('sendToImg2img') }}</a-menu-item>
           <a-menu-item key="send2inpaint">{{ $t('sendToInpaint') }}</a-menu-item>
           <a-menu-item key="send2extras">{{ $t('sendToExtraFeatures') }}</a-menu-item>
