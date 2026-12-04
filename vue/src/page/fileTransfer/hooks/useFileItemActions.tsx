@@ -1,6 +1,6 @@
 import { type FileTransferTabPane, type Shortcut  } from '@/store/useGlobalStore'
 import { useMouseInElement } from '@vueuse/core'
-import { ref, nextTick } from 'vue'
+import { ref, nextTick, watch } from 'vue'
 import { genInfoCompleted, getImageGenerationInfo, openFolder, openWithDefaultApp, setImgPath } from '@/api'
 import { useWatchDocument } from 'vue3-ts-util'
 import {
@@ -391,6 +391,29 @@ export function useFileItemActions (
 
   const { isOutside } = useMouseInElement(stackViewEl)
 
+  // R: reload the folder. In the fullscreen preview, keep showing the same image once the
+  // refreshed list arrives (it may have moved, e.g. when new images sort first).
+  const refreshFromKey = () => {
+    const previewedPath = previewing.value ? sortedFiles.value[previewIdx.value]?.fullpath : undefined
+    eventEmitter.value.emit('refresh')
+    if (!previewedPath) {
+      return
+    }
+    let stop = () => {}
+    const timer = setTimeout(() => stop(), 10_000)
+    stop = watch(sortedFiles, (files) => {
+      const idx = files.findIndex((v) => v.fullpath === previewedPath)
+      if (idx === -1) {
+        return // not in this list (yet): the refresh may still be loading
+      }
+      previewIdx.value = idx
+      clearTimeout(timer)
+      stop()
+    })
+  }
+  const isPlainKey = (e: KeyboardEvent, code: string) =>
+    e.code === code && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !e.repeat
+
   useWatchDocument('keydown', (e) => {
     const isEditableTarget = (target: EventTarget | null) => {
       const el = target as HTMLElement | null
@@ -466,6 +489,11 @@ export function useFileItemActions (
             }
           }
         }
+      } else if (isPlainKey(e, 'KeyR') && !isEditableTarget(e.target)) {
+        // a custom shortcut bound to R (handled above) takes precedence
+        e.stopPropagation()
+        e.preventDefault()
+        return refreshFromKey()
       }
     } else if (!isOutside.value && !isEditableTarget(e.target)) {
       if (!e.altKey && !e.ctrlKey && !e.metaKey) {
@@ -509,6 +537,11 @@ export function useFileItemActions (
             e.stopPropagation()
             return eventEmitter.value.emit('navigateUp')
           }
+        }
+        if (isPlainKey(e, 'KeyR')) {
+          e.preventDefault()
+          e.stopPropagation()
+          return refreshFromKey()
         }
       }
       if (['Ctrl + KeyA', 'Cmd + KeyA'].includes(keysStr)) {

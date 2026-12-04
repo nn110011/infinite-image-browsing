@@ -138,6 +138,11 @@ const presetShortcutGroups = computed(() => ([
         keys: 'Ctrl + A / Cmd + A',
         location: t('shortcutPresetLocationFileList'),
         action: t('shortcutPresetActionSelectAll')
+      },
+      {
+        keys: 'R',
+        location: t('shortcutPresetLocationFileList'),
+        action: t('refresh')
       }
     ]
   },
@@ -163,6 +168,11 @@ const presetShortcutGroups = computed(() => ([
         keys: '1 / 0',
         location: t('shortcutPresetLocationFullscreen'),
         action: t('shortcutPresetActionFullscreenActualFit')
+      },
+      {
+        keys: 'R',
+        location: t('shortcutPresetLocationFullscreen'),
+        action: t('refresh')
       }
     ]
   },
