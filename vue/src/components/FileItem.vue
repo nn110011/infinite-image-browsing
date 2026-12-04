@@ -15,6 +15,7 @@ import ContextMenu from './ContextMenu.vue'
 import ChangeIndicator from './ChangeIndicator.vue'
 import DraggableImage from './DraggableImage.vue'
 import { useTagStore } from '@/store/useTagStore'
+import { useViewedStore } from '@/store/useViewedStore'
 import { CloseCircleOutlined, StarFilled, StarOutlined } from '@/icon'
 import { Tag } from '@/api/db'
 import { openVideoModal, openAudioModal, openFilePreviewModal, getFilePreviewKind } from './functionalCallableComp'
@@ -30,6 +31,11 @@ const { t } = useI18n()
 
 const global = useGlobalStore()
 const tagStore = useTagStore()
+const viewedStore = useViewedStore()
+
+const viewed = computed(() =>
+  global.highlightViewedFiles && props.file.type === 'file' && viewedStore.isViewed(props.file.fullpath)
+)
 
 const props = withDefaults(
   defineProps<{
@@ -377,7 +383,8 @@ const handleAudioClick = () => {
     " @update:visible="(v: boolean) => typeof idx === 'number' && emit('update:showMenuIdx', v ? idx : -1)">
     <li class="file file-item-trigger grid" :class="{
     clickable: file.type === 'dir' || previewable,
-    selected
+    selected,
+    viewed
   }" :data-idx="idx" :key="file.name" draggable="true" @dragstart="emit('dragstart', $event, idx)"
       @dragend="emit('dragend', $event, idx)" @dragover="handleDragOver" @drop="handleDrop"
       @click.capture="handleFileClick($event)">
@@ -421,7 +428,7 @@ const handleAudioClick = () => {
         <div ref="imageContainerRef" :key="file.fullpath" :class="`idx-${idx} item-content`" v-if="isImageFile(file.name)">
 
           <!-- change indicators -->
-          <ChangeIndicator v-if="enableChangeIndicator && genDiffToNext && genDiffToPrevious"
+          <ChangeIndicator v-if="enableChangeIndicator && global.gridShowChangeIndicator && genDiffToNext && genDiffToPrevious"
             :gen-diff-to-next="genDiffToNext" :gen-diff-to-previous="genDiffToPrevious" />
           <!-- change indicators END -->
 
@@ -497,11 +504,13 @@ const handleAudioClick = () => {
             <template v-if="cellWidth > 120">{{ $t(previewHintKey) }}</template>
           </span>
         </div>
-        <div class="profile" v-if="cellWidth > minShowDetailWidth">
-          <div class="name line-clamp-1" :title="file.name">
+        <div class="profile"
+          v-if="cellWidth > minShowDetailWidth && (file.type === 'dir' || global.gridShowFileName || global.gridShowFileInfo)">
+          <!-- folders always show their name, whatever gridShowFileName says -->
+          <div class="name line-clamp-1" :title="file.name" v-if="file.type === 'dir' || global.gridShowFileName">
             {{ file.name }}
           </div>
-          <div class="basic-info">
+          <div class="basic-info" v-if="global.gridShowFileInfo">
             <div style="margin-right: 4px;">
               {{ file.type }} {{ file.size }}
             </div>
@@ -821,6 +830,25 @@ const handleAudioClick = () => {
 
   &.selected {
     outline: #0084ff solid 2px;
+  }
+
+  // 打开过一次的文件：底色 + 缩略图边框换成绿色系
+  &.grid.viewed {
+    background-color: rgba(46, 160, 67, 0.22);
+
+    :deep() {
+      .ant-image,
+      .preview-icon-wrap {
+        // 宽度保持 1px，外圈再用 box-shadow 加粗，不改变格子尺寸
+        border-color: #3fb950;
+        box-shadow: 0 0 0 1px #3fb950;
+      }
+    }
+
+    .item-content.video,
+    .item-content.audio {
+      box-shadow: inset 0 0 0 2px #3fb950;
+    }
   }
 
   .name {

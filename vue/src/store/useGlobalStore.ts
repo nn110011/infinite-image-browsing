@@ -217,6 +217,10 @@ export type ActionConfirmRequired = 'deleteOneOnly'
 export const presistKeys = [
   'defaultChangeIndchecked',
   'defaultSeedChangeChecked',
+  'gridShowFileName',
+  'gridShowFileInfo',
+  'gridShowChangeIndicator',
+  'highlightViewedFiles',
   'darkModeControl',
   'dontShowAgainNewImgOpts',
   'defaultSortingMethod',
@@ -469,6 +473,14 @@ export const useGlobalStore = defineStore(
       defaultGridCellWidth,
       defaultChangeIndchecked: ref(true),
       defaultSeedChangeChecked: ref(false),
+      /** grid cell: show the file name line */
+      gridShowFileName: ref(true),
+      /** grid cell: show the type / size / date line */
+      gridShowFileInfo: ref(true),
+      /** grid cell: show the generation-info change indicators (P+, Se, ...) */
+      gridShowChangeIndicator: ref(true),
+      /** grid cell: tint files already opened once (see useViewedStore) */
+      highlightViewedFiles: ref(true),
       pathAliasMap,
       createEmptyPane,
       lang,

@@ -405,6 +405,14 @@ onMounted(() => {
                     <search-select v-model:value="sortMethod" @click.stop :conv="sortMethodConv"
                       :options="sortMethods" />
                   </a-form-item>
+                  <a-form-item :label="$t('gridShowOnThumbnail')">
+                    <a-checkbox v-model:checked="global.gridShowFileName">{{ $t('gridFileName') }}</a-checkbox>
+                    <a-checkbox v-model:checked="global.gridShowFileInfo">{{ $t('gridFileInfo') }}</a-checkbox>
+                    <a-checkbox v-model:checked="global.gridShowChangeIndicator">{{ $t('gridChangeIcons') }}</a-checkbox>
+                  </a-form-item>
+                  <a-form-item :label="$t('highlightViewedFiles')">
+                    <a-switch v-model:checked="global.highlightViewedFiles" />
+                  </a-form-item>
                   <a-form-item :label="$t('showChangeIndicators')">
                     <a-switch v-model:checked="changeIndchecked" @click="getRawGenParams" />
                   </a-form-item>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
 import { useGlobalStore, type PreviewInitialZoom } from '@/store/useGlobalStore'
+import { useViewedStore } from '@/store/useViewedStore'
+import { message } from 'ant-design-vue'
 import NumInput from '@/components/numInput.vue'
 import GridCellLevelSlider from '@/components/gridCellLevelSlider.vue'
 import { nearestGridCellLevel } from '@/util/gridCellLevel'
@@ -25,6 +27,11 @@ function reduceImageResolution (imagePath: string, scaleFactor: number) {
 }
 
 const g = useGlobalStore()
+const viewedStore = useViewedStore()
+const onClearViewed = () => {
+  viewedStore.clearViewed()
+  message.success(t('viewedHistoryCleared'))
+}
 const previewInitialZoomOptions = computed<{ label: string, value: PreviewInitialZoom }[]>(() => [
   { value: 'shrinkToFit', label: t('previewInitialZoomShrinkToFit') },
   { value: 'fit', label: t('previewInitialZoomFit') },
@@ -61,6 +68,17 @@ watch(() => [g.enableThumbnail, g.gridThumbnailResolution], debounce(async () =>
   </a-form-item>
   <a-form-item v-if="g.defaultChangeIndchecked" :label="t('defaultSeedAsChange')">
     <a-switch v-model:checked="g.defaultSeedChangeChecked" />
+  </a-form-item>
+  <a-form-item :label="t('gridShowOnThumbnail')">
+    <a-checkbox v-model:checked="g.gridShowFileName">{{ t('gridFileName') }}</a-checkbox>
+    <a-checkbox v-model:checked="g.gridShowFileInfo">{{ t('gridFileInfo') }}</a-checkbox>
+    <a-checkbox v-model:checked="g.gridShowChangeIndicator">{{ t('gridChangeIcons') }}</a-checkbox>
+  </a-form-item>
+  <a-form-item :label="t('highlightViewedFiles')">
+    <a-switch v-model:checked="g.highlightViewedFiles" />
+    <a-button size="small" style="margin-left: 16px" @click="onClearViewed">
+      {{ t('clearViewedHistory') }} ({{ viewedStore.viewed.size }})
+    </a-button>
   </a-form-item>
   <a-form-item :label="t('previewMaskBackgroundOpacity')">
     <NumInput :min="0" :max="1" :step="0.05" v-model="g.previewBgOpacity" />

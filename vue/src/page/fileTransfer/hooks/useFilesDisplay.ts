@@ -31,7 +31,9 @@ export function useFilesDisplay ({ fetchNext }: {fetchNext?: () => Promise<any>}
   const cellTarget = ref(nearestGridCellLevel(global.defaultGridCellWidth))
   /** 卡片左右 margin 各 8px */
   const CELL_GAP = 16
-  const profileHeight = 44
+  /** FileItem .profile: name line + type/size/date line = 44px */
+  const profileNameHeight = 24
+  const profileInfoHeight = 20
   const { width } = useElementSize(stackViewEl)
   /**
    * 宽度必须按 scroller 自己的「内容盒宽度」算。
@@ -99,9 +101,15 @@ export function useFilesDisplay ({ fetchNext }: {fetchNext?: () => Promise<any>}
     }
   }
 
+  /** FileItem always shows a folder's name, so a list with folders keeps room for the name line */
+  const hasDir = computed(() => sortedFiles.value.some(v => v.type === 'dir'))
+
   const itemSize = computed(() => {
     const second = gridSize.value
-    const first = second + (cellWidth.value <= 160 ? 0 : profileHeight)
+    // FileItem 里文件名 / 信息行可以各自隐藏，行高跟着收缩
+    const showName = global.gridShowFileName || hasDir.value
+    const profile = (showName ? profileNameHeight : 0) + (global.gridShowFileInfo ? profileInfoHeight : 0)
+    const first = second + (cellWidth.value <= 160 ? 0 : profile)
 
     return {
       first,

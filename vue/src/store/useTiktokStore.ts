@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed, watch } from 'vue'
+import { useViewedStore } from './useViewedStore'
 
 export interface TiktokMediaItem {
   url: string
@@ -28,6 +29,10 @@ export const useTiktokStore = defineStore('useTiktokStore', () => {
       lastActiveId.value = item.id
     }
   }, { immediate: true })
+
+  // id 就是 fullpath（见 tiktokHelper）；可见时显示过的条目记为已查看
+  const viewedStore = useViewedStore()
+  watch(() => (visible.value ? currentItem.value?.id : undefined), (id) => viewedStore.markViewed(id))
   
   const hasNext = computed(() => {
     return currentIndex.value < mediaList.value.length - 1

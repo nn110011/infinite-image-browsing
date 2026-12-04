@@ -40,8 +40,10 @@ const DialogStub = {
     return () => vue.h('div', { class: 'dialog-stub', 'data-src': props.src, 'data-visible': String(props.visible) })
   }
 }
+const viewedPaths = []
 const FullscreenPreview = loadSfc('page/fileTransfer/FullscreenPreview.vue', {
   vue,
+  '@/store/useViewedStore': { useViewedStore: () => ({ markViewed: p => p && viewedPaths.push(p) }) },
   '@/util/file': { toImageUrl: file => `/original/${file.name}` },
   '@/util/imagePreviewOperation': { registerFullscreenPreviewCloser: () => () => {} },
   './PreviewDialog.vue': { default: DialogStub }
@@ -93,9 +95,11 @@ test('visibleChange follows previewing (new, old) and a close request is (false,
       })
   }
   render(vue.h(Root), el('root'))
+  assert.deepEqual(viewedPaths, [], 'a closed preview marks nothing as viewed')
   state.previewing = true
   await nextTick()
   assert.deepEqual(calls, [[true, false]])
+  assert.deepEqual(viewedPaths, ['/images/test.png'], 'the file shown in the preview is marked as viewed')
   // closing from the dialog (x, mask, Esc) asks the owner to close
   dialogEmit('close')
   assert.deepEqual(calls.at(-1), [false, true])

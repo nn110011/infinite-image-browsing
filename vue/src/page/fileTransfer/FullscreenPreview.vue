@@ -4,6 +4,7 @@ import type { FileNodeInfo } from '@/api/files'
 import { toImageUrl } from '@/util/file'
 import { registerFullscreenPreviewCloser } from '@/util/imagePreviewOperation'
 import PreviewDialog from './PreviewDialog.vue'
+import { useViewedStore } from '@/store/useViewedStore'
 
 /**
  * 应用级全屏预览宿主。
@@ -27,6 +28,14 @@ const emit = defineEmits<{
 
 const currentFile = computed(() => props.files[props.previewIdx])
 const previewSrc = computed(() => (currentFile.value ? toImageUrl(currentFile.value) : ''))
+
+// 全屏里显示过的文件记为已查看（网格里会换底色）
+const viewedStore = useViewedStore()
+watch(
+  () => (props.previewing ? currentFile.value?.fullpath : undefined),
+  (path) => viewedStore.markViewed(path),
+  { immediate: true }
+)
 
 // 与 antd 的 a-image 一致：visible 每次变化（包括由 prop 驱动的）都通知外部，
 // usePreview 靠它在关闭时滚动列表

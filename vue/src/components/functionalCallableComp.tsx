@@ -15,6 +15,7 @@ import { isStandalone } from '@/util/env'
 import { addCustomTag, getDbBasicInfo, rebuildImageIndex, renameFile } from '@/api/db'
 import { useTagStore } from '@/store/useTagStore'
 import { useGlobalStore } from '@/store/useGlobalStore'
+import { useViewedStore } from '@/store/useViewedStore'
 import { base64ToFile, video2base64 } from '@/util/video'
 import { closeImageFullscreenPreview } from '@/util/imagePreviewOperation'
 
@@ -126,6 +127,7 @@ const openMediaModalImpl = (
 ) => {
   const tagStore = useTagStore()
   const global = useGlobalStore()
+  useViewedStore().markViewed(file.fullpath)
   const isSelected = (id: string | number) => {
     return !!tagStore.tagMap.get(file.fullpath)?.some(v => v.id === id)
   }
