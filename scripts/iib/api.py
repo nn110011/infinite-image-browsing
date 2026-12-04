@@ -82,6 +82,23 @@ from scripts.iib.thumb_cache import cache_path_for, ensure_thumbnail
 
 import urllib.parse
 from scripts.iib.fastapi_video import range_requests_response, close_video_file_reader
+
+try:
+    # Deleted files go to the Recycle Bin (Trash on macOS/Linux) so a slip can be undone.
+    from send2trash import send2trash as _send2trash
+except ImportError:  # pragma: no cover - send2trash is in requirements.txt
+    _send2trash = None
+
+
+def remove_path(path: str):
+    """Move path to the Recycle Bin, or delete it when that is not possible."""
+    if _send2trash is not None:
+        # send2trash fails on Windows for paths with forward slashes, which iib passes around
+        _send2trash(os.path.abspath(path))
+    elif os.path.isdir(path):
+        shutil.rmtree(path)
+    else:
+        os.remove(path)
 from scripts.iib.parsers.index import parse_image_info
 import scripts.iib.plugin
 
@@ -585,7 +602,7 @@ def infinite_image_browsing_api(app: FastAPI, **kwargs):
                             else "文件夹不为空时不允许删除。"
                         )
                         raise HTTPException(400, detail=error_msg)
-                    shutil.rmtree(path)
+                    remove_path(path)
                 else:
                     close_video_file_reader(path)
                     txt_path = get_img_geninfo_txt_path(path)
@@ -598,7 +615,9 @@ def infinite_image_browsing_api(app: FastAPI, **kwargs):
                     for p in (path, txt_path):
                         if p:
                             try:
-                                os.remove(p)
+                                if not os.path.lexists(p):
+                                    raise FileNotFoundError(p)
+                                remove_path(p)
                             except FileNotFoundError:
                                 logger.info("delete file: %s is already gone", p)
 

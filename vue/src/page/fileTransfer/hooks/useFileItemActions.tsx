@@ -398,6 +398,35 @@ export function useFileItemActions (
       return tagName === 'input' || tagName === 'textarea' || el.isContentEditable
     }
     const keysStr = getShortcutStrFromEvent(e)
+    // DEL moves the image(s) to the Recycle Bin: the previewed image, else the thumbnail under the
+    // mouse (with the rest of the selection when it is selected), else the selected thumbnails.
+    // Not while a dialog (such as the delete confirmation itself) is open.
+    if (
+      e.key === 'Delete' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey &&
+      !isEditableTarget(e.target) && !document.querySelector('.ant-modal-confirm')
+    ) {
+      if (previewing.value) {
+        const idx = previewIdx.value
+        const file = sortedFiles.value[idx]
+        if (file) {
+          e.stopPropagation()
+          e.preventDefault()
+          return onContextMenuClick({ key: 'deleteFiles' } as MenuInfo, file, idx)
+        }
+      } else if (!isOutside.value) {
+        const hovered = stackViewEl.value?.querySelector<HTMLElement>('.file-item-trigger:hover')
+        const hoveredIdx = hovered ? parseInt(hovered.dataset.idx ?? '', 10) : NaN
+        const hoveredFile = Number.isNaN(hoveredIdx) ? undefined : sortedFiles.value[hoveredIdx]
+        // folders are left to the context menu, so a stray key press cannot remove one
+        const idx = hoveredFile && hoveredFile.type !== 'dir' ? hoveredIdx : multiSelectedIdxs.value[0]
+        const file = idx === undefined ? undefined : sortedFiles.value[idx]
+        if (file) {
+          e.stopPropagation()
+          e.preventDefault()
+          return onContextMenuClick({ key: 'deleteFiles' } as MenuInfo, file, idx)
+        }
+      }
+    }
     if (previewing.value) {
       if (keysStr === 'Esc') {
         previewing.value = false
