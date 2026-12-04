@@ -671,7 +671,6 @@ export const zhHans = {
   regenerateWithTemplate: '重新生成 + 模板',
   regenerateNoTemplate: '此图像没有 Dynamic Prompts 模板',
   regenerateTitle: '重新生成 - {name}',
-  regenerateHint: '用编辑后的参数在文生图中生成，不会修改图片文件。正在“无限生成”时会等待当前批次结束，生成后恢复原来的文生图设置并继续无限生成。',
   regenerateParams: '参数',
   regenerateRandomSeed: '随机种子 (Seed: -1)',
   regenerateStart: '生成',

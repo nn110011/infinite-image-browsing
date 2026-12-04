@@ -24,6 +24,12 @@ const randomSeed = ref(false)
 // batch count runs one after another (each run gets its own Dynamic Prompts prompt), batch size runs in parallel
 const batchCount = useLocalStorage('iib://regenerate_batch_count', 1)
 const batchSize = useLocalStorage('iib://regenerate_batch_size', 1)
+// height of the positive prompt box, kept after the user resizes it
+const positiveHeight = useLocalStorage('iib://regenerate_positive_height', '40vh')
+const rememberPositiveHeight = (e: MouseEvent) => {
+  const el = e.target as HTMLElement
+  if (el?.offsetHeight) positiveHeight.value = `${el.offsetHeight}px`
+}
 const toBatchValue = (v: unknown) => Math.min(100, Math.max(1, Math.floor(Number(v) || 1)))
 
 // infotext layout: prompt lines, "Negative prompt: ..." lines, then the "Steps: ..." line (and lines after it)
@@ -236,12 +242,15 @@ const handleGenerate = () => {
 
 <template>
   <a-modal v-model:visible="show" :title="t('regenerateTitle', { name: fileName })" :width="'70vw'"
-    :footer="null" :maskClosable="true" destroyOnClose>
-    <div class="regenerate-modal" @wheel.stop @keydown.stop @keyup.stop @keypress.stop>
-      <div class="regen-hint">{{ t('regenerateHint') }}</div>
+    :footer="null" :maskClosable="true" destroyOnClose :style="{ top: '16px', paddingBottom: 0 }">
+    <div class="regenerate-modal" @wheel.stop @keydown.stop @keyup.stop @keypress.stop
+      @keydown.ctrl.enter.prevent="handleGenerate" @keydown.meta.enter.prevent="handleGenerate">
+      <div class="regen-scroll">
       <div class="editor-section">
         <div class="section-label">{{ t('positivePrompt') }}</div>
-        <a-textarea v-model:value="positivePrompt" :autoSize="{ minRows: 3, maxRows: 8 }" />
+        <!-- resizable by its bottom edge; the height is remembered -->
+        <a-textarea v-model:value="positivePrompt" class="positive-input" :style="{ height: positiveHeight }"
+          @mouseup="rememberPositiveHeight" />
       </div>
       <div class="editor-section">
         <div class="section-label">{{ t('negativePrompt') }}</div>
@@ -251,6 +260,7 @@ const handleGenerate = () => {
         <div class="section-label">{{ t('regenerateParams') }}</div>
         <a-textarea v-model:value="params" :autoSize="{ minRows: 2, maxRows: 8 }" />
       </div>
+      </div>
       <div class="modal-footer">
         <a-checkbox v-model:checked="randomSeed">{{ t('regenerateRandomSeed') }}</a-checkbox>
         <div class="spacer" />
@@ -259,19 +269,30 @@ const handleGenerate = () => {
         <span class="batch-label">{{ t('regenerateBatchSize') }}</span>
         <a-input-number v-model:value="batchSize" :min="1" :max="8" :precision="0" size="small" class="batch-input" />
         <a-button @click="show = false">{{ t('cancel') }}</a-button>
-        <a-button type="primary" @click="handleGenerate">{{ t('regenerateStart') }}</a-button>
+        <a-button type="primary" @click="handleGenerate" title="Ctrl+Enter">{{ t('regenerateStart') }}</a-button>
       </div>
     </div>
   </a-modal>
 </template>
 
 <style scoped lang="scss">
+// the dialog fills the window height; the fields scroll, the buttons below them stay in view
 .regenerate-modal {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  max-height: 60vh;
+  gap: 12px;
+  height: calc(100vh - 130px);
+  min-height: 300px;
+}
+
+.regen-scroll {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 4px;
 
   // keep each block at its own height and scroll instead (short windows squeezed them over each other)
   > * {
@@ -279,9 +300,10 @@ const handleGenerate = () => {
   }
 }
 
-.regen-hint {
-  font-size: 12px;
-  color: var(--zp-secondary);
+.positive-input {
+  min-height: 120px;
+  resize: vertical;
+  font-size: 13px;
 }
 
 .editor-section {
@@ -297,6 +319,7 @@ const handleGenerate = () => {
 }
 
 .modal-footer {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

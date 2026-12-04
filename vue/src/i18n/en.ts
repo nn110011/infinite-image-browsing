@@ -693,7 +693,6 @@ You can specify which snapshot to restore to when starting IIB in the global set
   regenerateWithTemplate: 'Regen + Template',
   regenerateNoTemplate: 'This image has no Dynamic Prompts template',
   regenerateTitle: 'Regenerate - {name}',
-  regenerateHint: 'Generates in txt2img with the edited parameters; the image file is not changed. While "Generate forever" runs, it waits for the current batch, then puts the previous txt2img settings back and resumes generate forever.',
   regenerateParams: 'Parameters',
   regenerateRandomSeed: 'Random seed (Seed: -1)',
   regenerateStart: 'Generate',
