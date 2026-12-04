@@ -100,7 +100,7 @@ export const de: Partial<IIBI18nMap> = {
   topicSearchGuideEmptyReasonNoTopics: 'Leer, weil: für diesen Bereich noch keine Themen erzeugt wurden (Aktualisieren oder Min. Cluster/Schwelle senken).',
   topicSearchRequirementsTitle: 'Voraussetzungen',
   topicSearchRequirementsOpenai: 'Erforderlich: OPENAI_BASE_URL und OPENAI_API_KEY (Backend-Umgebungsvariablen)',
-  topicSearchRequirementsDepsPython: 'Erforderlich: Python-Abhängigkeiten numpy und hnswlib (ohne sie ist die Funktion deaktiviert)',
+  topicSearchRequirementsDepsPython: 'Erforderlich: Python-Abhängigkeit numpy (ohne sie ist die Funktion deaktiviert); hnswlib ist optional und beschleunigt sie',
   topicSearchRequirementsDepsDesktop: 'Desktop-App: Abhängigkeiten sind enthalten (numpy/hnswlib müssen nicht installiert werden)',
   topicSearchRequirementsInstallCmd: 'Installation: pip install numpy hnswlib',
   topicSearchJobFailed: 'Job fehlgeschlagen',

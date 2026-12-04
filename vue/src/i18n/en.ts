@@ -78,7 +78,7 @@ export const en: IIBI18nMap = {
   topicSearchGuideEmptyReasonNoTopics: 'Empty because: no topics generated yet for this scope (try Refresh or lower Min cluster/Threshold).',
   topicSearchRequirementsTitle: 'Requirements',
   topicSearchRequirementsOpenai: 'Required: OPENAI_BASE_URL and OPENAI_API_KEY (backend environment variables)',
-  topicSearchRequirementsDepsPython: 'Required: Python deps numpy and hnswlib (feature is disabled if missing)',
+  topicSearchRequirementsDepsPython: 'Required: Python dep numpy (feature is disabled if missing); hnswlib is optional and speeds it up',
   topicSearchRequirementsDepsDesktop: 'Desktop app: deps are bundled (no need to install numpy/hnswlib)',
   topicSearchRequirementsInstallCmd: 'Install: pip install numpy hnswlib',
   topicSearchJobFailed: 'Job failed',

@@ -76,7 +76,7 @@ export const zhHans = {
   topicSearchGuideEmptyReasonNoTopics: '当前为空：该范围内还未生成主题（可点刷新，或调低最小组/阈值）',
   topicSearchRequirementsTitle: '使用前置条件',
   topicSearchRequirementsOpenai: '必须配置：OPENAI_BASE_URL、OPENAI_API_KEY（后端环境变量）',
-  topicSearchRequirementsDepsPython: '必须安装：Python 依赖 numpy、hnswlib（缺少则功能不可用）',
+  topicSearchRequirementsDepsPython: '必须安装：Python 依赖 numpy（缺少则功能不可用）；hnswlib 可选，用于加速',
   topicSearchRequirementsDepsDesktop: '桌面客户端：已内置依赖（无需手动安装 numpy/hnswlib）',
   topicSearchRequirementsInstallCmd: '安装命令：pip install numpy hnswlib',
   topicSearchJobFailed: '任务失败',

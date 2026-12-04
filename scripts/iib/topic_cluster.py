@@ -25,7 +25,8 @@ from scripts.iib.tool import (
 from scripts.iib.logger import logger
 from scripts.iib.marengo_embedding import is_marengo_model, marengo_text_embeddings
 
-# Perf deps (required for this feature)
+# Perf deps: numpy is required for this feature. hnswlib is optional: without it the
+# nearest clusters are found by comparing against every cluster (exact, just slower).
 _np = None
 _hnswlib = None
 _PERF_DEPS_READY = False
@@ -57,20 +58,25 @@ _TOPIC_NAMING_JSON_SCHEMA = {
 
 def _ensure_perf_deps() -> None:
     """
-    We do NOT allow users to use TopicSearch/TopicClustering feature without these deps.
+    We do NOT allow users to use TopicSearch/TopicClustering feature without numpy.
     But we also do NOT want the whole server to crash on import, so we lazy-load and fail at API layer.
+    hnswlib only speeds up the nearest-cluster lookup, so it is loaded when available.
     """
     global _np, _hnswlib, _PERF_DEPS_READY
     if _PERF_DEPS_READY:
         return
     try:
         import numpy as np  # type: ignore
-        import hnswlib as hnswlib  # type: ignore
     except Exception as e:
         raise HTTPException(
             status_code=500,
-            detail=f"Topic clustering requires numpy+hnswlib. Please install them. import_error={type(e).__name__}: {e}",
+            detail=f"Topic clustering requires numpy. Please install it. import_error={type(e).__name__}: {e}",
         )
+    try:
+        import hnswlib as hnswlib  # type: ignore
+    except Exception as e:
+        hnswlib = None
+        logger.info("[topic_cluster] hnswlib unavailable (%s); comparing against every cluster instead", type(e).__name__)
     _np = np
     _hnswlib = hnswlib
     _PERF_DEPS_READY = True
@@ -404,9 +410,11 @@ def _centroid_vec_np(sum_vec: array, norm_sq: float):
 def _build_hnsw_index(centroids_np, *, ef: int = 64, M: int = 32):
     """
     Build a cosine HNSW index over centroid vectors.
-    Returns index or None.
+    Returns index or None (also when hnswlib is not installed: callers then check every cluster).
     """
     _ensure_perf_deps()
+    if _hnswlib is None:
+        return None
     if centroids_np is None:
         return None
     if len(centroids_np) == 0:

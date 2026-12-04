@@ -34,8 +34,8 @@ def get_optional_package_hints(package_name: str) -> str:
     """Provide helpful hints for optional package installation failures."""
     hints = {
         "hnswlib": (
-            "\nNote: hnswlib is optional and only needed for experimental topic clustering/search.\n"
-            "Core image browsing features will still work without hnswlib in some cases.\n"
+            "\nNote: hnswlib is optional: it only speeds up experimental topic clustering/search,\n"
+            "which works without it. Core image browsing features do not need it.\n"
             "To skip optional dependencies during installation, set: IIB_SKIP_OPTIONAL_DEPS=1\n"
             "If you want to install hnswlib, please ensure you have:\n"
             "  - A C++ compiler (gcc/g++ on Linux, clang on macOS, MSVC on Windows)\n"
@@ -65,6 +65,17 @@ with open(req_file) as file:
                 print(f"Skipping optional dependency: {package}")
                 continue
             
+            # hnswlib ships no prebuilt Windows wheels, so pip compiles it, which fails without
+            # the MSVC build tools. It is optional (topic clustering works without it, just slower),
+            # so do not try on Windows unless asked with IIB_INSTALL_HNSWLIB=1.
+            if (
+                package_name == "hnswlib"
+                and os.name == "nt"
+                and os.environ.get("IIB_INSTALL_HNSWLIB", "").lower() not in ("1", "true", "yes")
+                and not launch.is_installed("hnswlib")
+            ):
+                continue
+
             if not launch.is_installed(dist2package(package_name)):
                 launch.run_pip(f"install \"{package}\"", f"sd-webui-infinite-image-browsing requirement: {package}")
         except Exception as e:

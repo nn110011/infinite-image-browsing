@@ -78,7 +78,7 @@ export const zhHant: Partial<IIBI18nMap> = {
   topicSearchGuideEmptyReasonNoTopics: '目前為空：此範圍尚未生成主題（可點刷新，或調低最小組/閾值）',
   topicSearchRequirementsTitle: '使用前置條件',
   topicSearchRequirementsOpenai: '必須配置：OPENAI_BASE_URL、OPENAI_API_KEY（後端環境變數）',
-  topicSearchRequirementsDepsPython: '必須安裝：Python 依賴 numpy、hnswlib（缺少則功能不可用）',
+  topicSearchRequirementsDepsPython: '必須安裝：Python 依賴 numpy（缺少則功能不可用）；hnswlib 可選，用於加速',
   topicSearchRequirementsDepsDesktop: '桌面客戶端：已內建依賴（無需手動安裝 numpy/hnswlib）',
   topicSearchRequirementsInstallCmd: '安裝命令：pip install numpy hnswlib',
   topicSearchJobFailed: '任務失敗',
