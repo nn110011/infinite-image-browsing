@@ -53,7 +53,8 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
     previewing: vue.ref(previewing),
     previewIdx: vue.ref(-1),
     sortMethod: vue.ref('date-desc'),
-    multiSelectedIdxs: vue.ref([])
+    multiSelectedIdxs: vue.ref([]),
+    tagFilter: vue.ref({ values: [], mode: 'and' })
   }
   if (stack) {
     // as in index.tsx (scanned mode): the path is built from the curr of the pages
@@ -92,6 +93,7 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
     } },
     '@/components/functionalCallableComp': {},
     '../sortedFiles': { computeSortedFiles: files => files.slice() },
+    '../tagFilter': { applyTagFilter: files => files },
     '@/i18n': { t: key => key },
     '@/icon': {},
     '@/util': {
@@ -114,7 +116,7 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
       useWatchDocument() {},
       Task: { run: ({ action }) => { poll = action; return { clearTask() {} } } }
     },
-    '.': { useHookShareState: () => ({ toRefs: () => state }), stackCache: { get: () => undefined }, global },
+    '.': { useHookShareState: () => ({ toRefs: () => state }), stackCache: { get: () => undefined }, global, tagFilterSources: { custom: new Map(), prompt: new Map() } },
     '@/components/numInput.vue': {},
     '@/util/path': Path,
     '@/util/scroller': { getVisibleRange: () => ({ start: 0, end: 20 }) },

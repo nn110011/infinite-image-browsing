@@ -11,7 +11,8 @@ import {
   ClockCircleOutlined,
   CalendarOutlined,
   DatabaseOutlined,
-  SwapOutlined
+  SwapOutlined,
+  EyeInvisibleOutlined
 } from '@/icon'
 import { useGlobalStore } from '@/store/useGlobalStore'
 import { useTiktokStore } from '@/store/useTiktokStore'
@@ -27,8 +28,11 @@ import {
   useKeepMultiSelect,
   Props,
   useGenInfoDiff,
-  tagStore
+  tagStore,
+  promptTagStore
 } from './hook'
+import { customTagValue } from './tagFilter'
+import { normalizePromptTag } from '@/util/promptTags'
 import { SearchSelect } from 'vue3-ts-util'
 import { openTiktokViewWithFiles } from '@/util/tiktokHelper'
 import 'multi-nprogress/nprogress.css'
@@ -93,8 +97,68 @@ const {
   onScroll,
   cellWidth,
   cellTarget,
-  dirCoverCache
+  dirCoverCache,
+  tagFilterLoading,
+  loadPromptTagsForView
 } = useFilesDisplay()
+const { tagFilter, tagFilterActive, unfilteredFiles } = useHookShareState().toRefs()
+/** 提示词标签候选：当前视图里出现最多的前几百个 */
+const PROMPT_TAG_SUGGESTIONS = 300
+const mutedPromptTags = computed(() => new Set(global.promptTagFilterMuted.map(normalizePromptTag)))
+const promptTagSuggestions = computed(() => {
+  const counts = new Map<string, number>()
+  const muted = mutedPromptTags.value
+  for (const file of unfilteredFiles.value) {
+    const tags = file.type === 'file' ? promptTagStore.tagMap.get(file.fullpath) : undefined
+    tags?.forEach((tag) => {
+      if (!muted.has(tag)) counts.set(tag, (counts.get(tag) ?? 0) + 1)
+    })
+  }
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, PROMPT_TAG_SUGGESTIONS)
+})
+/** 下拉框里正在输入的文字 */
+const tagFilterSearch = ref('')
+const tagFilterOptions = computed(() => {
+  const options = [
+    ...(global.conf?.all_custom_tags ?? [])
+      .filter((v) => v.type === 'custom')
+      .map((v) => ({ value: customTagValue(v.id), label: v.display_name || v.name, kind: 'custom', count: undefined as number | undefined })),
+    ...promptTagSuggestions.value.map(([tag, count]) => ({ value: tag, label: tag, kind: 'prompt', count }))
+  ]
+  // 回车选的是第一个候选。输入「cap」时候选按数量排是「baseball cap」在前，
+  // 所以和输入完全一致的那个提到最前面（不在候选里时 antd 自己会把输入的文字放在最前）
+  const typed = normalizePromptTag(tagFilterSearch.value)
+  const exact = typed ? options.findIndex((v) => v.kind === 'prompt' && v.value === typed) : -1
+  if (exact > 0) options.unshift(...options.splice(exact, 1))
+  return options
+})
+const tagFilterOptionMatch = (input: string, option?: { label?: string }) =>
+  !!option?.label?.toLowerCase().includes(input.trim().toLowerCase())
+/** 从候选里隐藏（全局设置里也能编辑） */
+const mutePromptTag = (tag: string) => {
+  const normalized = normalizePromptTag(tag)
+  if (!normalized || mutedPromptTags.value.has(normalized)) return
+  global.promptTagFilterMuted = [...global.promptTagFilterMuted, normalized]
+  message.success(t('tagFilterMuted', { tag: normalized }))
+}
+const promptTagsLoading = ref(false)
+const onTagFilterDropdown = async (open: boolean) => {
+  if (!open) return
+  promptTagsLoading.value = true
+  try {
+    await loadPromptTagsForView()
+  } finally {
+    promptTagsLoading.value = false
+  }
+}
+const toggleTagFilterMode = () => {
+  tagFilter.value.mode = tagFilter.value.mode === 'and' ? 'or' : 'and'
+}
+/** 过滤前后的文件数（不算文件夹），显示成「3 / 120」 */
+const tagFilterCount = computed(() => {
+  const count = (files: { type: string }[]) => files.reduce((n, v) => n + (v.type === 'file' ? 1 : 0), 0)
+  return `${count(sortedFiles.value)} / ${count(unfilteredFiles.value)}`
+})
 const { onDrop, onFileDragStart, onFileDragEnd, onFileDropToFolder } = useFileTransfer()
 const { onFileItemClick, onContextMenuClick, showGenInfo, imageGenInfo, q } = useFileItemActions({ openNext })
 const { previewIdx, onPreviewVisibleChange, previewing, previewImgMove, canPreview, scrollToFileId,scrollToIndex } = usePreview()
@@ -340,6 +404,41 @@ onMounted(() => {
           </div>
         </div>
         <div class="actions">
+          <div class="tag-filter">
+            <a-select v-model:value="tagFilter.values" mode="tags" size="small" allow-clear
+              :options="tagFilterOptions" :filter-option="tagFilterOptionMatch" max-tag-count="responsive"
+              :placeholder="$t('tagFilter')" class="tag-filter-select" :class="{ active: tagFilterActive }"
+              :token-separators="[',']" :dropdown-match-select-width="260" @dropdown-visible-change="onTagFilterDropdown" @search="(v: string) => (tagFilterSearch = v)"
+              @change="tagFilterSearch = ''"
+              :not-found-content="promptTagsLoading ? $t('tagFilterLoading') : undefined"
+              :get-popup-container="(trigger: any) => trigger.parentNode as HTMLDivElement">
+              <template #option="{ value, label, kind, count }">
+                <span class="tag-filter-option">
+                  <span class="tag-filter-option-label">{{ label }}</span>
+                  <span class="tag-filter-option-meta">
+                    {{ kind === 'custom' ? $t('tagFilterCustomTag') : count }}
+                    <a-tooltip v-if="kind === 'prompt'" :title="$t('tagFilterMute')">
+                      <EyeInvisibleOutlined class="tag-filter-option-mute" @mousedown.prevent.stop
+                        @click.stop.prevent="mutePromptTag(value)" />
+                    </a-tooltip>
+                  </span>
+                </span>
+              </template>
+            </a-select>
+            <template v-if="tagFilterActive">
+              <a-tooltip :title="$t('tagFilterMatchHint')" v-if="tagFilter.values.length > 1">
+                <a class="tag-filter-mode" @click.prevent="toggleTagFilterMode">
+                  {{ tagFilter.mode === 'and' ? $t('tagFilterMatchAll') : $t('tagFilterMatchAny') }}
+                </a>
+              </a-tooltip>
+              <a-tooltip :title="tagFilterLoading ? $t('tagFilterLoading') : ''">
+                <span class="tag-filter-count">
+                  <a-spin size="small" v-if="tagFilterLoading" />
+                  {{ tagFilterCount }}
+                </span>
+              </a-tooltip>
+            </template>
+          </div>
           <a class="opt" @click.prevent="refresh"> {{ $t('refresh') }} </a>
           <a class="opt" @click.prevent="onTiktokViewClick">{{ $t('TikTok View') }}</a>
           <a class="opt" @click.prevent="openSmartOrganizeConfig(currLocation)" :title="$t('smartOrganizeHint')">{{ $t('smartOrganize') }}</a>
@@ -445,6 +544,8 @@ onMounted(() => {
         </div>
       </div>
       <div v-if="currPage" class="view">
+        <div v-if="tagFilterActive && !tagFilterLoading && !sortedFiles.some(v => v.type === 'file')"
+          class="tag-filter-empty">{{ $t('tagFilterNoMatch') }}</div>
         <RecycleScroller class="file-list" :items="sortedFiles" ref="scroller" @scroll="onScroll"
           :item-size="itemSize.first" key-field="fullpath" :item-secondary-size="itemSize.second"
           :gridItems="gridItems">
@@ -567,6 +668,64 @@ onMounted(() => {
     margin-left: 8px;
   }
 
+  .tag-filter {
+    display: flex;
+    align-items: center;
+    margin-left: 8px;
+
+    .tag-filter-select {
+      width: 160px;
+
+      &.active {
+        width: 220px;
+      }
+    }
+
+    :deep(.tag-filter-option) {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+
+      .tag-filter-option-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .tag-filter-option-meta {
+        opacity: 0.6;
+        font-size: 12px;
+        flex-shrink: 0;
+      }
+
+      .tag-filter-option-mute {
+        margin-left: 6px;
+        visibility: hidden;
+        cursor: pointer;
+
+        &:hover {
+          color: var(--primary-color);
+        }
+      }
+    }
+
+    :deep(.ant-select-item-option:hover .tag-filter-option-mute),
+    :deep(.ant-select-item-option-active .tag-filter-option-mute) {
+      visibility: visible;
+    }
+
+    .tag-filter-mode {
+      margin-left: 6px;
+      font-size: 12px;
+    }
+
+    .tag-filter-count {
+      margin-left: 6px;
+      font-size: 12px;
+      opacity: 0.75;
+      white-space: nowrap;
+    }
+  }
+
   .folder-sort-hint {
     display: inline-flex;
     align-items: center;
@@ -585,6 +744,18 @@ onMounted(() => {
 .view {
   padding: 8px;
   height: calc(100vh - 48px);
+  position: relative;
+
+  .tag-filter-empty {
+    position: absolute;
+    top: 48px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    opacity: 0.7;
+    pointer-events: none;
+    z-index: 1;
+  }
 
   .file-list {
     list-style: none;

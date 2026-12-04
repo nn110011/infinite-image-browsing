@@ -1,6 +1,7 @@
 import { getTargetFolderFiles, FileNodeInfo } from '@/api/files'
 import { openCreateFlodersModal } from '@/components/functionalCallableComp'
 import { computeSortedFiles } from '../sortedFiles'
+import { applyTagFilter } from '../tagFilter'
 import { t } from '@/i18n'
 import { DatabaseOutlined } from '@/icon'
 import { TagSearchTabPane, FuzzySearchTabPane, FileTransferTabPane, EmptyStartTabPane } from '@/store/useGlobalStore'
@@ -8,7 +9,7 @@ import { copy2clipboardI18n, makeAsyncFunctionSingle, useGlobalEventListen } fro
 import { message, Modal } from 'ant-design-vue'
 import { ref, watch, onMounted, h, computed, onUnmounted, nextTick } from 'vue'
 import { delay, ok, Task, useWatchDocument } from 'vue3-ts-util'
-import { useHookShareState, stackCache, global } from '.'
+import { useHookShareState, stackCache, global, tagFilterSources } from '.'
 import NumInput from '@/components/numInput.vue'
 
 import * as Path from '@/util/path'
@@ -42,7 +43,8 @@ export function useLocation () {
     sortedFiles,
     previewing,
     previewIdx,
-    sortMethod
+    sortMethod,
+    tagFilter
   } = useHookShareState().toRefs()
 
   watch(
@@ -245,11 +247,11 @@ export function useLocation () {
     if (!previewing.value) return previewIdx.value
     const current = sortedFiles.value[previewIdx.value]
     if (!current) return -1
-    const next = computeSortedFiles(
-      nextFiles,
-      sortMethod.value,
-      global.fileTypeFilter,
-      deletedFiles.value
+    const next = applyTagFilter(
+      computeSortedFiles(nextFiles, sortMethod.value, global.fileTypeFilter, deletedFiles.value),
+      tagFilter.value,
+      tagFilterSources,
+      current.fullpath
     )
     return next.findIndex((v) => v.fullpath === current.fullpath)
   }
@@ -258,7 +260,12 @@ export function useLocation () {
     const current = sortedFiles.value[previewIdx.value]
     if (!current) return -1
     // walk 模式下 sortedFiles 直接取 walker.images（过滤本地删除），不重新排序
-    const next = nextWalker.images.filter((v) => !deletedFiles.value.has(v.fullpath))
+    const next = applyTagFilter(
+      nextWalker.images.filter((v) => !deletedFiles.value.has(v.fullpath)),
+      tagFilter.value,
+      tagFilterSources,
+      current.fullpath
+    )
     return next.findIndex((v) => v.fullpath === current.fullpath)
   }
   /** 应用自动刷新结果：更新列表，并让全屏预览继续停在同一张图上（图片没了就关掉预览） */

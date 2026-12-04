@@ -9,9 +9,11 @@ import {
 } from 'vue3-ts-util'
 import { type FileNodeInfo } from '@/api/files'
 import { computeSortedFiles } from '../sortedFiles'
+import { applyTagFilter, isTagFilterActive, type TagFilter } from '../tagFilter'
 import { last, range } from 'lodash-es'
 import * as Path from '@/util/path'
 import { useTagStore } from '@/store/useTagStore'
+import { usePromptTagStore } from '@/store/usePromptTagStore'
 import { useBatchDownloadStore } from '@/store/useBatchDownloadStore'
 import { Walker } from '../walker'
 import { applyFolderSortChoice, normalizeFolderKey, resolveFolderSort, resolveFolderSortHint, type FolderSortHint } from '../folderSort'
@@ -22,6 +24,9 @@ export const stackCache = new Map<string, Page[]>()
 export const global = useGlobalStore()
 export const batchDownload = useBatchDownloadStore()
 export const tagStore = useTagStore()
+export const promptTagStore = usePromptTagStore()
+/** where applyTagFilter looks the tags up */
+export const tagFilterSources = { custom: tagStore.tagMap, prompt: promptTagStore.tagMap }
 export const sli = useImgSliStore()
 export const imgTransferBus = new BroadcastChannel('iib-image-transfer-bus')
 export const { eventEmitter: events, useEventListen } = typedEventEmitter<{
@@ -114,7 +119,13 @@ export const { useHookShareState } = createTypedShareStateHook(
 
     const deletedFiles = reactive(new Set<string>())
     watch(currPage, () => deletedFiles.clear())
-    const sortedFiles = computed(() => {
+    /** 当前视图的标签过滤（每个 pane 各自一份，切换目录不清除） */
+    const tagFilter = ref<TagFilter>({ values: [], mode: 'and' })
+    const tagFilterActive = computed(() => isTagFilterActive(tagFilter.value))
+    /** 全屏预览正停在的文件：标签过滤下它即使不再匹配也先保留，见 applyTagFilter */
+    const previewKeepPath = ref<string>()
+    /** 标签过滤之前的列表（类型过滤 + 排序 + 本地删除） */
+    const unfilteredFiles = computed(() => {
       if (images.value) {
         return images.value
       }
@@ -133,6 +144,9 @@ export const { useHookShareState } = createTypedShareStateHook(
         deletedFiles
       )
     })
+    const sortedFiles = computed(() =>
+      applyTagFilter(unfilteredFiles.value, tagFilter.value, tagFilterSources, previewKeepPath.value)
+    )
     const multiSelectedIdxs = ref([] as number[])
     const previewIdx = ref(-1)
 
@@ -141,6 +155,22 @@ export const { useHookShareState } = createTypedShareStateHook(
     const spinning = ref(false)
 
     const previewing = ref(false)
+
+    // previewKeepPath 跟着「正在预览的那张」走。sync：previewIdx 一变就要更新，
+    // 否则 sortedFiles 会按旧的 keepPath 重算一次，下标对不上
+    watch([previewing, previewIdx], () => {
+      previewKeepPath.value = previewing.value ? sortedFiles.value[previewIdx.value]?.fullpath : undefined
+    }, { flush: 'sync' })
+    // 标签过滤下列表会在预览期间变化（标签陆续加载、上一张取消了标签后被移出），
+    // 让 previewIdx 继续指向同一张图
+    watch(sortedFiles, (files) => {
+      const keep = previewKeepPath.value
+      if (!previewing.value || !keep || files[previewIdx.value]?.fullpath === keep) return
+      const idx = files.findIndex((v) => v.fullpath === keep)
+      if (idx >= 0) previewIdx.value = idx
+    })
+    // 选中是按下标记的，过滤条件一变下标就对不上了
+    watch(tagFilter, () => { multiSelectedIdxs.value = [] }, { deep: true })
 
     const scroller = ref<Scroller>()
 
@@ -183,6 +213,10 @@ export const { useHookShareState } = createTypedShareStateHook(
       sortMethod: userSortMethod,
       folderSortHint,
       sortedFiles,
+      unfilteredFiles,
+      tagFilter,
+      tagFilterActive,
+      previewKeepPath,
       scroller,
       stackViewEl: ref<HTMLDivElement>(),
       props,

@@ -221,6 +221,7 @@ export const presistKeys = [
   'gridShowFileInfo',
   'gridShowChangeIndicator',
   'highlightViewedFiles',
+  'promptTagFilterMuted',
   'darkModeControl',
   'dontShowAgainNewImgOpts',
   'defaultSortingMethod',
@@ -481,6 +482,10 @@ export const useGlobalStore = defineStore(
       gridShowChangeIndicator: ref(true),
       /** grid cell: tint files already opened once (see useViewedStore) */
       highlightViewedFiles: ref(true),
+      /** prompt tags left out of the tag filter's suggestions (quality tags nobody filters by) */
+      promptTagFilterMuted: ref<string[]>([
+        'masterpiece', 'best quality', 'amazing quality', 'high quality', 'very aesthetic', 'absurdres', 'highres', 'newest'
+      ]),
       pathAliasMap,
       createEmptyPane,
       lang,

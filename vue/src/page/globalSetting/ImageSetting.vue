@@ -80,6 +80,11 @@ watch(() => [g.enableThumbnail, g.gridThumbnailResolution], debounce(async () =>
       {{ t('clearViewedHistory') }} ({{ viewedStore.viewed.size }})
     </a-button>
   </a-form-item>
+  <a-form-item :label="t('tagFilterMutedTags')">
+    <a-select v-model:value="g.promptTagFilterMuted" mode="tags" :open="false" :token-separators="[',']"
+      style="width: 100%" />
+    <div class="muted-hint">{{ t('tagFilterMutedTagsHint') }}</div>
+  </a-form-item>
   <a-form-item :label="t('previewMaskBackgroundOpacity')">
     <NumInput :min="0" :max="1" :step="0.05" v-model="g.previewBgOpacity" />
   </a-form-item>
@@ -87,4 +92,10 @@ watch(() => [g.enableThumbnail, g.gridThumbnailResolution], debounce(async () =>
     <a-select v-model:value="g.previewInitialZoom" :options="previewInitialZoomOptions" style="width: 280px" />
   </a-form-item>
 </template>
-<style lang="scss" scoped></style>
+<style lang="scss" scoped>
+.muted-hint {
+  font-size: 12px;
+  opacity: 0.65;
+  margin-top: 4px;
+}
+</style>

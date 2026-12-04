@@ -5,8 +5,9 @@ import {
   delay} from 'vue3-ts-util'
 import { sortMethodConv } from '../fileSort'
 import { debounce } from 'lodash-es'
-import { isMediaFile } from '@/util/file'
-import { useHookShareState, global, tagStore } from '.'
+import { isImageFile, isMediaFile } from '@/util/file'
+import { useHookShareState, global, tagStore, promptTagStore } from '.'
+import { parseTagFilter } from '../tagFilter'
 import { makeAsyncFunctionSingle, useGlobalEventListen } from '@/util'
 import { getVisibleRange } from '@/util/scroller'
 import { nearestGridCellLevel } from '@/util/gridCellLevel'
@@ -23,7 +24,10 @@ export function useFilesDisplay ({ fetchNext }: {fetchNext?: () => Promise<any>}
     previewIdx,
     props,
     walker,
-    getViewableAreaFiles
+    getViewableAreaFiles,
+    unfilteredFiles,
+    tagFilter,
+    tagFilterActive
   } = useHookShareState().toRefs()
   const { state } = useHookShareState()
   const moreActionsDropdownShow = ref(false)
@@ -100,6 +104,52 @@ export function useFilesDisplay ({ fetchNext }: {fetchNext?: () => Promise<any>}
       tagStore.fetchImageTags(paths)
     }
   }
+
+  /**
+   * 标签过滤需要整个视图的标签，而平时只拉可视区的。过滤打开时把列表里所有文件的
+   * 自定义标签（已索引的媒体文件）和/或提示词标签（图片的生成信息）分批拉下来；
+   * 已经有的会跳过。
+   */
+  const tagFilterLoading = ref(false)
+  const TAG_FETCH_CHUNK = 500
+  const customTagPaths = (all = false) => unfilteredFiles.value
+    .filter((v) => v.type === 'file' && v.is_under_scanned_path && isMediaFile(v.name) && (all || !tagStore.tagMap.has(v.fullpath)))
+    .map((v) => v.fullpath)
+  const promptTagPaths = () => unfilteredFiles.value
+    .filter((v) => v.type === 'file' && isImageFile(v.name) && !promptTagStore.tagMap.has(v.fullpath))
+    .map((v) => v.fullpath)
+  /** 提示词标签：过滤要用，下拉框的候选也要用（打开下拉框时加载） */
+  const loadPromptTagsForView = () => promptTagStore.load(promptTagPaths())
+  const fetchAllTagsForFilter = makeAsyncFunctionSingle(async () => {
+    if (!tagFilterActive.value) return
+    tagFilterLoading.value = true
+    try {
+      // 循环到没有缺的为止：加载期间列表可能又变长（walk 模式加载下一个目录、自动刷新）
+      for (let round = 0; round < 5 && tagFilterActive.value; round++) {
+        const want = parseTagFilter(tagFilter.value)
+        const custom = want.custom.length ? customTagPaths() : []
+        const prompt = want.prompt.length ? promptTagPaths() : []
+        if (!custom.length && !prompt.length) return
+        for (let i = 0; i < custom.length; i += TAG_FETCH_CHUNK) {
+          await tagStore.fetchImageTags(custom.slice(i, i + TAG_FETCH_CHUNK))
+        }
+        if (prompt.length) await promptTagStore.load(prompt)
+      }
+    } finally {
+      tagFilterLoading.value = false
+    }
+  })
+  watch([tagFilter, unfilteredFiles], () => {
+    if (tagFilterActive.value) fetchAllTagsForFilter()
+  }, { immediate: true, deep: true })
+  // 缓存被整体标记过期（后台维护 / 其他 tab 改了标签库）：过滤结果也要跟着更新
+  useGlobalEventListen('tagsInvalidated', () => {
+    if (!tagFilterActive.value || !parseTagFilter(tagFilter.value).custom.length) return
+    const paths = customTagPaths(true)
+    for (let i = 0; i < paths.length; i += TAG_FETCH_CHUNK) {
+      tagStore.fetchImageTags(paths.slice(i, i + TAG_FETCH_CHUNK))
+    }
+  })
 
   /** FileItem always shows a folder's name, so a list with folders keeps room for the name line */
   const hasDir = computed(() => sortedFiles.value.some(v => v.type === 'dir'))
@@ -224,6 +274,8 @@ export function useFilesDisplay ({ fetchNext }: {fetchNext?: () => Promise<any>}
     itemSize,
     cellWidth,
     cellTarget,
-    dirCoverCache
+    dirCoverCache,
+    tagFilterLoading,
+    loadPromptTagsForView
   }
 }
