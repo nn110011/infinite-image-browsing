@@ -470,6 +470,9 @@ const editPromptAndReload = async () => {
   }
 }
 
+// Dynamic Prompts saves the unexpanded prompts as Template / Negative Template parameters
+const hasPromptTemplate = computed(() => /(^|[\n,])\s*(Negative )?Template:/.test(imageGenInfo.value ?? ''))
+
 // Items that act inside this panel are handled here; the rest go to the parent like before.
 const onActionMenuClick = (e: MenuInfo) => {
   switch (e.key) {
@@ -599,6 +602,10 @@ const onActionMenuClick = (e: MenuInfo) => {
           <a-button v-if="global.conf?.launch_mode !== 'server'"
             @click="emit('contextMenuClick', { key: 'send2txt2img' } as MenuInfo, props.file, props.idx)">
             {{ $t('sendToTxt2img') }}
+          </a-button>
+          <a-button v-if="global.conf?.launch_mode !== 'server' && hasPromptTemplate"
+            @click="emit('contextMenuClick', { key: 'sendTemplate2txt2img' } as MenuInfo, props.file, props.idx)">
+            {{ $t('sendTemplateToTxt2img') }}
           </a-button>
           <a-button
             @click="editPromptAndReload"

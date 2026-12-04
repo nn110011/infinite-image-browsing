@@ -1,7 +1,7 @@
 from scripts.iib.api import infinite_image_browsing_api, send_img_path
 from modules import script_callbacks, infotext_utils as send
 from scripts.iib.tool import locale
-from scripts.iib.tool import read_sd_webui_gen_info_from_image
+from scripts.iib.tool import read_sd_webui_gen_info_from_image, replace_prompt_with_template
 from PIL import Image
 from scripts.iib.logger import logger
 
@@ -44,6 +44,8 @@ def on_ui_tabs():
                         # logger.info("img_update_func %s", path)
                         img = Image.open(path)
                         info = read_sd_webui_gen_info_from_image(img, path)
+                        if send_img_path.get("use_template"):
+                            info = replace_prompt_with_template(info) or info
                         return img, info
                     except Exception as e:
                         logger.error("img_update_func err %s",e)

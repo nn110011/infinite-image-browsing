@@ -645,6 +645,40 @@ def parse_prompt(x: str):
     return {"pos_prompt": res, "lora": lora_list, "lyco": lyco_list}
 
 
+def replace_prompt_with_template(info: str) -> Optional[str]:
+    """Return the infotext with its prompts replaced by the Dynamic Prompts templates.
+
+    Dynamic Prompts saves the unexpanded prompts as the "Template" and "Negative Template"
+    parameters. A prompt with no saved template is kept as it is. Returns None when the
+    infotext holds no template at all.
+    """
+    if not info:
+        return None
+    *lines, lastline = info.strip().split("\n")
+    if len(re_param.findall(lastline)) < 3:
+        return None
+    params = {k.strip(): unquote(v) for k, v in re_param.findall(lastline)}
+    template = params.get("Template")
+    negative_template = params.get("Negative Template")
+    if not template and not negative_template:
+        return None
+
+    prompt_lines, negative_lines = [], []
+    in_negative = False
+    for line in lines:
+        if line.lstrip().startswith("Negative prompt:"):
+            in_negative = True
+            line = line.lstrip()[len("Negative prompt:"):].lstrip()
+        (negative_lines if in_negative else prompt_lines).append(line)
+
+    prompt = template or "\n".join(prompt_lines)
+    negative_prompt = negative_template or "\n".join(negative_lines)
+    text = prompt
+    if negative_prompt:
+        text += "\nNegative prompt: " + negative_prompt
+    return text + "\n" + lastline
+
+
 def parse_generation_parameters(x: str):
     res = {}
     prompt = ""

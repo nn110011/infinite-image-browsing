@@ -116,13 +116,14 @@ export function useFileItemActions (
       }
       return selectedFiles
     }
-    const copyImgTo = async (tab: ['txt2img', 'img2img', 'inpaint', 'extras'][number]) => {
+    // useTemplate: paste the Dynamic Prompts template saved with the image instead of its prompt
+    const copyImgTo = async (tab: ['txt2img', 'img2img', 'inpaint', 'extras'][number], useTemplate = false) => {
       if (spinning.value) {
         return
       }
       try {
         spinning.value = true
-        await setImgPath(file.fullpath) // 设置图像路径
+        await setImgPath(file.fullpath, useTemplate) // 设置图像路径
         imgTransferBus.postMessage({ ...preset, event: 'click_hidden_button', btnEleId: 'iib_hidden_img_update_trigger' }) // 触发图像组件更新
         // ok(await genInfoCompleted(), 'genInfoCompleted timeout') // 等待消息生成完成
         await genInfoCompleted() // 等待消息生成完成
@@ -223,6 +224,8 @@ export function useFileItemActions (
       }
       case 'send2txt2img':
         return copyImgTo('txt2img')
+      case 'sendTemplate2txt2img':
+        return copyImgTo('txt2img', true)
       case 'send2img2img':
         return copyImgTo('img2img')
       case 'send2inpaint':

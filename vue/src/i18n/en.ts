@@ -448,6 +448,7 @@ You can specify which snapshot to restore to when starting IIB in the global set
   copySourceFilePreviewLink: 'Copy source file preview link',
   viewGenerationInfo: 'View generation information (prompt, etc.)',
   sendToTxt2img: 'Send to txt2img',
+  sendTemplateToTxt2img: 'Send template to txt2img',
   sendToImg2img: 'Send to img2img',
   sendToInpaint: 'Send to Inpaint',
   sendToBatchDownload: 'Send to BatchDownload',

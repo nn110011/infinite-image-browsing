@@ -211,6 +211,7 @@ export const de: Partial<IIBI18nMap> = {
   copySourceFilePreviewLink: 'Kopiere Dateilink aus dem Verzeichnis',
   viewGenerationInfo: 'Anzeige von Generierungsinformationen (Prompt, etc.)',
   sendToTxt2img: 'Senden an Text-zu-Bild',
+  sendTemplateToTxt2img: 'Vorlage an Text-zu-Bild senden',
   sendToImg2img: 'Senden an Bild-zu-Bild',
   sendToInpaint: 'Senden an Inpaint',
   sendToExtraFeatures: 'Senden an Extras',

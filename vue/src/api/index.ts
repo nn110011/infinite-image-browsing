@@ -244,8 +244,8 @@ export const checkPathExists = async (paths: string[]) => {
   return resp.data as Record<string, boolean>
 }
 
-export const setImgPath = async (path: string) => {
-  return axiosInst.value.post(`/send_img_path?path=${encodeURIComponent(path)}`)
+export const setImgPath = async (path: string, useTemplate = false) => {
+  return axiosInst.value.post(`/send_img_path?path=${encodeURIComponent(path)}${useTemplate ? '&use_template=true' : ''}`)
 }
 
 export const genInfoCompleted = async () => {

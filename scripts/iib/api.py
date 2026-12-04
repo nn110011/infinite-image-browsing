@@ -118,7 +118,7 @@ dotenv.load_dotenv()
 index_html_path = get_data_file_path("vue/dist/index.html") if is_exe_ver else os.path.join(cwd, "vue/dist/index.html")  # 在app.py也被使用
 
 
-send_img_path = {"value": ""}
+send_img_path = {"value": "", "use_template": False}
 mem = {"secret_key_hash": None, "extra_paths": [], "all_scanned_paths": []}
 secret_key = os.getenv("IIB_SECRET_KEY")
 if secret_key:
@@ -1102,7 +1102,8 @@ def infinite_image_browsing_api(app: FastAPI, **kwargs):
         )
 
     @app.post(api_base + "/send_img_path", dependencies=[Depends(verify_secret)])
-    async def api_set_send_img_path(path: str):
+    async def api_set_send_img_path(path: str, use_template: bool = False):
+        send_img_path["use_template"] = use_template
         send_img_path["value"] = path
 
     # 等待图片信息生成完成
