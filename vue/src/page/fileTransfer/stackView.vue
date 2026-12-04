@@ -405,9 +405,14 @@ onMounted(() => {
         </div>
         <div class="actions">
           <div class="tag-filter">
+            <a-tooltip :title="$t('unreadOnlyHint')">
+              <a-checkbox v-model:checked="tagFilter.unreadOnly" class="unread-only" data-testid="unread-only">
+                {{ $t('unreadOnly') }}
+              </a-checkbox>
+            </a-tooltip>
             <a-select v-model:value="tagFilter.values" mode="tags" size="small" allow-clear
               :options="tagFilterOptions" :filter-option="tagFilterOptionMatch" max-tag-count="responsive"
-              :placeholder="$t('tagFilter')" class="tag-filter-select" :class="{ active: tagFilterActive }"
+              :placeholder="$t('tagFilter')" class="tag-filter-select" :class="{ active: tagFilter.values.length > 0 }"
               :token-separators="[',']" :dropdown-match-select-width="260" @dropdown-visible-change="onTagFilterDropdown" @search="(v: string) => (tagFilterSearch = v)"
               @change="tagFilterSearch = ''"
               :not-found-content="promptTagsLoading ? $t('tagFilterLoading') : undefined"
@@ -545,7 +550,7 @@ onMounted(() => {
       </div>
       <div v-if="currPage" class="view">
         <div v-if="tagFilterActive && !tagFilterLoading && !sortedFiles.some(v => v.type === 'file')"
-          class="tag-filter-empty">{{ $t('tagFilterNoMatch') }}</div>
+          class="tag-filter-empty">{{ tagFilter.unreadOnly && !tagFilter.values.length ? $t('unreadOnlyNoMatch') : $t('tagFilterNoMatch') }}</div>
         <RecycleScroller class="file-list" :items="sortedFiles" ref="scroller" @scroll="onScroll"
           :item-size="itemSize.first" key-field="fullpath" :item-secondary-size="itemSize.second"
           :gridItems="gridItems">
@@ -711,6 +716,12 @@ onMounted(() => {
     :deep(.ant-select-item-option:hover .tag-filter-option-mute),
     :deep(.ant-select-item-option-active .tag-filter-option-mute) {
       visibility: visible;
+    }
+
+    .unread-only {
+      margin-right: 8px;
+      font-size: 12px;
+      white-space: nowrap;
     }
 
     .tag-filter-mode {

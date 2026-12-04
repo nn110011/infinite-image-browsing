@@ -10,18 +10,24 @@ export type TagFilterMode = 'and' | 'or'
 export interface TagFilter {
   values: string[]
   mode: TagFilterMode
+  /** only files not opened yet (see useViewedStore) */
+  unreadOnly?: boolean
 }
 
 export const CUSTOM_TAG_PREFIX = 'c:'
 export const customTagValue = (id: string | number) => `${CUSTOM_TAG_PREFIX}${id}`
 
-export const isTagFilterActive = (filter?: TagFilter) => !!filter && filter.values.length > 0
+/** tag values selected: what needs the tags of every file in the view */
+export const hasTagValues = (filter?: TagFilter) => !!filter && filter.values.length > 0
+export const isTagFilterActive = (filter?: TagFilter) => hasTagValues(filter) || !!filter?.unreadOnly
 
 export interface TagFilterSources {
   /** custom tags per path (useTagStore.tagMap) */
   custom: Map<string, { id: string | number }[]>
   /** prompt tags per path (usePromptTagStore.tagMap) */
   prompt: Map<string, Set<string>>
+  /** viewed files by path (useViewedStore.viewed), for unreadOnly */
+  viewed?: { has: (path: string) => boolean }
 }
 
 /** What the filter asks for, split by where it is looked up */
@@ -70,11 +76,14 @@ export const applyTagFilter = (
   if (!filter || !isTagFilterActive(filter)) return files
   const want = parseTagFilter(filter)
   const total = want.custom.length + want.prompt.length
-  if (!total) return files
+  const viewed = filter.unreadOnly ? sources.viewed : undefined
+  if (!total && !viewed) return files
   const promptMatchers = want.prompt.map(makePromptTagMatcher)
   return files.filter((file) => {
     if (file.type === 'dir') return true
     if (keepPath && file.fullpath === keepPath) return true
+    if (viewed?.has(file.fullpath)) return false
+    if (!total) return true
     const customTags = want.custom.length ? sources.custom.get(file.fullpath) : undefined
     const promptTags = want.prompt.length ? sources.prompt.get(file.fullpath) : undefined
     let hits = 0

@@ -97,3 +97,16 @@ test('prompt tag: regex characters in the query are literal', () => {
   assert.deepEqual(names(applyTagFilter([file('a.png')], { values: [String.raw`nahida \(genshin impact\)`], mode: 'and' }, src)), ['a.png'])
   assert.deepEqual(names(applyTagFilter([file('a.png')], { values: ['(genshin impact)'], mode: 'and' }, src)), [])
 })
+
+test('unread only: hides viewed files, keeps folders and the previewed file', () => {
+  const s = { ...sources, viewed: new Set(['/d/a.png', '/d/c.png']) }
+  assert.equal(isTagFilterActive({ values: [], mode: 'and', unreadOnly: true }), true)
+  assert.deepEqual(names(applyTagFilter(files, { values: [], mode: 'and', unreadOnly: true }, s)), ['sub', 'b.png', 'd.png'])
+  assert.deepEqual(names(applyTagFilter(files, { values: [], mode: 'and', unreadOnly: true }, s, '/d/a.png')), ['sub', 'a.png', 'b.png', 'd.png'])
+  assert.deepEqual(names(applyTagFilter(files, { values: [], mode: 'and', unreadOnly: false }, s)), names(files))
+})
+
+test('unread only: combined with tags', () => {
+  const s = { ...sources, viewed: new Set(['/d/a.png']) }
+  assert.deepEqual(names(applyTagFilter(files, { values: [c(1)], mode: 'and', unreadOnly: true }, s)), ['sub', 'b.png'])
+})

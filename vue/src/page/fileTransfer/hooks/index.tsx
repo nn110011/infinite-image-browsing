@@ -14,6 +14,7 @@ import { last, range } from 'lodash-es'
 import * as Path from '@/util/path'
 import { useTagStore } from '@/store/useTagStore'
 import { usePromptTagStore } from '@/store/usePromptTagStore'
+import { useViewedStore } from '@/store/useViewedStore'
 import { useBatchDownloadStore } from '@/store/useBatchDownloadStore'
 import { Walker } from '../walker'
 import { applyFolderSortChoice, normalizeFolderKey, resolveFolderSort, resolveFolderSortHint, type FolderSortHint } from '../folderSort'
@@ -26,7 +27,13 @@ export const batchDownload = useBatchDownloadStore()
 export const tagStore = useTagStore()
 export const promptTagStore = usePromptTagStore()
 /** where applyTagFilter looks the tags up */
-export const tagFilterSources = { custom: tagStore.tagMap, prompt: promptTagStore.tagMap }
+export const viewedStore = useViewedStore()
+export const tagFilterSources = {
+  custom: tagStore.tagMap,
+  prompt: promptTagStore.tagMap,
+  // getter: the store replaces the Map on clear / other tab; read inside computed so it tracks
+  get viewed () { return viewedStore.viewed }
+}
 export const sli = useImgSliStore()
 export const imgTransferBus = new BroadcastChannel('iib-image-transfer-bus')
 export const { eventEmitter: events, useEventListen } = typedEventEmitter<{
@@ -160,6 +167,17 @@ export const { useHookShareState } = createTypedShareStateHook(
     // 否则 sortedFiles 会按旧的 keepPath 重算一次，下标对不上
     watch([previewing, previewIdx], () => {
       previewKeepPath.value = previewing.value ? sortedFiles.value[previewIdx.value]?.fullpath : undefined
+    }, { flush: 'sync' })
+    // 正在预览的那张从列表里没了（删除、移动、刷新后不在了）：预览顺移到同一下标的那张，
+    // keepPath 要立刻跟过去。否则那张一显示就被记为已读，「仅未读」会把它过滤掉，
+    // 下一张补上来又被记为已读……一路连锁把整个视图都标成已读。
+    // sync：要赶在 FullscreenPreview 记已读之前改好。看 unfilteredFiles 而不是 sortedFiles：
+    // keepPath 只会因为不在 unfilteredFiles 里而消失，而 sortedFiles 在标签加载时每写一条都会变
+    watch(() => previewing.value && previewKeepPath.value ? unfilteredFiles.value : undefined, (files) => {
+      const keep = previewKeepPath.value
+      if (!files || !keep || files.some((v) => v.fullpath === keep)) return
+      const next = sortedFiles.value
+      previewKeepPath.value = next[Math.min(previewIdx.value, next.length - 1)]?.fullpath
     }, { flush: 'sync' })
     // 标签过滤下列表会在预览期间变化（标签陆续加载、上一张取消了标签后被移出），
     // 让 previewIdx 继续指向同一张图
