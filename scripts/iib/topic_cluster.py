@@ -26,7 +26,7 @@ from scripts.iib.logger import logger
 from scripts.iib.marengo_embedding import is_marengo_model, marengo_text_embeddings
 
 # Perf deps: numpy is required for this feature. hnswlib is optional: without it the
-# nearest clusters are found by comparing against every cluster (exact, just slower).
+# nearest clusters are found with an exact numpy search (_NumpyCentroidIndex).
 _np = None
 _hnswlib = None
 _PERF_DEPS_READY = False
@@ -76,7 +76,7 @@ def _ensure_perf_deps() -> None:
         import hnswlib as hnswlib  # type: ignore
     except Exception as e:
         hnswlib = None
-        logger.info("[topic_cluster] hnswlib unavailable (%s); comparing against every cluster instead", type(e).__name__)
+        logger.info("[topic_cluster] hnswlib unavailable (%s); using exact numpy search instead", type(e).__name__)
     _np = np
     _hnswlib = hnswlib
     _PERF_DEPS_READY = True
@@ -407,18 +407,51 @@ def _centroid_vec_np(sum_vec: array, norm_sq: float):
     return v
 
 
+class _NumpyCentroidIndex:
+    """Exact cosine nearest-neighbour search over a fixed set of centroids.
+
+    Stands in for hnswlib.Index when hnswlib is not installed, with the same knn_query()
+    shape: (labels, distances), each (n_queries, k), nearest first, distance = 1 - cosine.
+    One matrix product per query, so it stays fast for the few thousand centroids
+    clustering deals with.
+    """
+
+    def __init__(self, centroids):
+        mat = _np.asarray(centroids, dtype=_np.float32)
+        norms = _np.linalg.norm(mat, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0  # all-zero rows stay zero: similarity 0 to anything
+        self._unit = mat / norms
+
+    def knn_query(self, q, k: int = 1):
+        q = _np.asarray(q, dtype=_np.float32).reshape(-1, self._unit.shape[1])
+        qn = _np.linalg.norm(q, axis=1, keepdims=True)
+        qn[qn == 0] = 1.0
+        sims = (q / qn) @ self._unit.T  # (n_queries, n_centroids)
+        k = max(1, min(int(k), sims.shape[1]))
+        if k < sims.shape[1]:
+            top = _np.argpartition(-sims, k - 1, axis=1)[:, :k]
+        else:
+            top = _np.broadcast_to(_np.arange(sims.shape[1]), sims.shape).copy()
+        top_sims = _np.take_along_axis(sims, top, axis=1)
+        order = _np.argsort(-top_sims, axis=1, kind="stable")
+        labels = _np.take_along_axis(top, order, axis=1)
+        dists = 1.0 - _np.take_along_axis(top_sims, order, axis=1)
+        return labels.astype(_np.int64), dists.astype(_np.float32)
+
+
 def _build_hnsw_index(centroids_np, *, ef: int = 64, M: int = 32):
     """
-    Build a cosine HNSW index over centroid vectors.
-    Returns index or None (also when hnswlib is not installed: callers then check every cluster).
+    Build a cosine nearest-neighbour index over centroid vectors: HNSW when hnswlib is
+    installed, otherwise an exact numpy search with the same knn_query().
+    Returns index or None.
     """
     _ensure_perf_deps()
-    if _hnswlib is None:
-        return None
     if centroids_np is None:
         return None
     if len(centroids_np) == 0:
         return None
+    if _hnswlib is None:
+        return _NumpyCentroidIndex(centroids_np)
     dim = int(centroids_np.shape[1])
     idx = _hnswlib.Index(space="cosine", dim=dim)
     idx.init_index(max_elements=int(centroids_np.shape[0]) + 8, ef_construction=ef, M=M)
