@@ -246,6 +246,12 @@ const presetShortcutGroups = computed(() => ([
       <a-form-item :label="$t('autoRefreshNormalFixedMode')">
         <a-switch v-model:checked="globalStore.autoRefreshNormalFixedMode" />
       </a-form-item>
+      <a-form-item :label="t('pollRefresh')">
+        <a-switch v-model:checked="globalStore.pollRefreshEnabled" />
+        <a-input-number v-model:value="globalStore.pollRefreshInterval" :min="1" :max="600" style="margin-left: 16px; width: 80px" />
+        {{ t('pollRefreshSeconds') }}
+        <span style="margin-left: 8px;color: #666;">{{ t('pollRefreshTip') }}</span>
+      </a-form-item>
       <a-form-item :label="t('autoRefreshWalkModePosLimit')">
         <NumInput :min="0" :max="1024" :step="16" v-model="globalStore.autoRefreshWalkModePosLimit" />
       </a-form-item>

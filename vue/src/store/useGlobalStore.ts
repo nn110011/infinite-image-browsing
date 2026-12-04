@@ -245,6 +245,8 @@ export const presistKeys = [
   'autoRefreshWalkMode',
   'autoRefreshWalkModePosLimit',
   'autoRefreshNormalFixedMode',
+  'pollRefreshEnabled',
+  'pollRefreshInterval',
   'showCommaInInfoPanel',
   'batchDownloadCompress',
   'batchDownloadPackOnly',
@@ -516,6 +518,9 @@ export const useGlobalStore = defineStore(
       autoRefreshWalkMode: ref(true),
       autoRefreshWalkModePosLimit: ref(128),
       autoRefreshNormalFixedMode: ref(true),
+      /** folder views check for changes every pollRefreshInterval seconds (see usePollRefresh) */
+      pollRefreshEnabled: ref(false),
+      pollRefreshInterval: ref(3),
       showCommaInInfoPanel: ref(false),
       batchDownloadCompress: ref(false),
       batchDownloadPackOnly: ref(false),

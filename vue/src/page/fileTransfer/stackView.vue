@@ -12,7 +12,8 @@ import {
   CalendarOutlined,
   DatabaseOutlined,
   SwapOutlined,
-  EyeInvisibleOutlined
+  EyeInvisibleOutlined,
+  SyncOutlined
 } from '@/icon'
 import { useGlobalStore } from '@/store/useGlobalStore'
 import { useTiktokStore } from '@/store/useTiktokStore'
@@ -81,7 +82,7 @@ void stackViewEl.value
 const { currLocation, currPage, refresh, copyLocation, back, openNext, stack, quickMoveTo,
   addToSearchScanPathAndQuickMove, locInputValue, isLocationEditing,
   onLocEditEnter, onEditBtnClick, share, selectAll, onCreateFloderBtnClick, onWalkBtnClick,
-  showWalkButton, searchInCurrentDir, backToLastUseTo, polling, onPollRefreshClick
+  showWalkButton, searchInCurrentDir, backToLastUseTo, polling
 } = useLocation()
 const {
   gridItems,
@@ -445,6 +446,9 @@ onMounted(() => {
             </template>
           </div>
           <a class="opt" @click.prevent="refresh"> {{ $t('refresh') }} </a>
+          <a-tooltip v-if="polling" :title="$t('pollRefreshOn', { n: global.pollRefreshInterval })">
+            <span class="poll-indicator" data-testid="poll-indicator"><SyncOutlined /> {{ global.pollRefreshInterval }}s</span>
+          </a-tooltip>
           <a class="opt" @click.prevent="onTiktokViewClick">{{ $t('TikTok View') }}</a>
           <a class="opt" @click.prevent="openSmartOrganizeConfig(currLocation)" :title="$t('smartOrganizeHint')">{{ $t('smartOrganize') }}</a>
           <a-dropdown>
@@ -514,6 +518,16 @@ onMounted(() => {
                     <a-checkbox v-model:checked="global.gridShowFileInfo">{{ $t('gridFileInfo') }}</a-checkbox>
                     <a-checkbox v-model:checked="global.gridShowChangeIndicator">{{ $t('gridChangeIcons') }}</a-checkbox>
                   </a-form-item>
+                  <a-form-item :label="$t('pollRefresh')">
+                    <a-tooltip :title="$t('pollRefreshTip')">
+                      <a-switch v-model:checked="global.pollRefreshEnabled" data-testid="poll-switch" />
+                    </a-tooltip>
+                    <span class="poll-interval">
+                      <a-input-number v-model:value="global.pollRefreshInterval" :min="1" :max="600" size="small"
+                        style="width: 72px" data-testid="poll-interval" />
+                      {{ $t('pollRefreshSeconds') }}
+                    </span>
+                  </a-form-item>
                   <a-form-item :label="$t('highlightViewedFiles')">
                     <a-switch v-model:checked="global.highlightViewedFiles" />
                   </a-form-item>
@@ -529,9 +543,6 @@ onMounted(() => {
                   </div>
                   <div style="padding: 4px;">
                     <a @click.prevent="openFolder(currLocation + '/')">{{ $t('openWithLocalFileBrowser') }}</a>
-                  </div>
-                  <div style="padding: 4px;">
-                    <a @click.prevent="onPollRefreshClick">{{ polling ? $t('stopPollRefresh') : $t('pollRefresh') }}</a>
                   </div>
                   <div style="padding: 4px;" v-if="!isTauri">
                     <a @click.prevent="share">{{ $t('share') }}</a>
@@ -671,6 +682,13 @@ onMounted(() => {
 
   a.opt {
     margin-left: 8px;
+  }
+
+  .poll-indicator {
+    margin-left: 8px;
+    font-size: 12px;
+    color: var(--primary-color);
+    white-space: nowrap;
   }
 
   .tag-filter {

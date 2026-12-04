@@ -113,6 +113,8 @@ export const en: IIBI18nMap = {
   gotIt: 'Got it',
   pollInterval: 'Poll Interval',
   pollRefresh: 'Polling refresh',
+  pollRefreshOn: 'Checks the folder for changes every {n}s (More → Polling refresh)',
+  pollRefreshSeconds: 's',
   pollRefreshTip: 'By default, IIB will automatically refresh when you return to IIB from other tabs or when the visibility of IIB changes. This feature is designed to keep IIB refreshed even when you stay in IIB all the time, please use it with caution',
 
   stopPollRefresh: 'Stop Polling refresh',

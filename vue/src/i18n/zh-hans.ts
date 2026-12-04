@@ -110,6 +110,8 @@ export const zhHans = {
   autoUpdateFeatureTip: '💡 提示：为了避免频繁更新打断您的心流，您可以在全局设置中关闭"自动更新索引"。关闭后仍可搜索（基于已过期的索引），需要时再手动更新即可。',
   gotIt: '知道了',
   pollRefresh: '轮询刷新',
+  pollRefreshOn: '每 {n} 秒检查一次文件夹的变化（更多 → 轮询刷新）',
+  pollRefreshSeconds: '秒',
   pollInterval: '轮询间隔',
   stopPollRefresh: '停止轮询刷新',
   pollRefreshTip: '默认情况下你从其他TAB返回IIB时或者IIB的可见性发生改变时IIB都会自动刷新。这个功能是为了让你一直呆在IIB内时他也能自动刷新，请慎重使用',

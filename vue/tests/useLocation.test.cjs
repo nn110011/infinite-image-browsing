@@ -41,7 +41,7 @@ afterEach(() => {
   cleanups.splice(0).forEach(cleanup => cleanup())
 })
 
-function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack, isWin = false } = {}) {
+function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack, isWin = false, pollRefreshEnabled = false } = {}) {
   const state = {
     scroller: vue.ref({ scrollToItem() {} }),
     stackViewEl: vue.ref(),
@@ -73,8 +73,8 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
   const messages = []
   let fetchCount = 0
   let poll
-  let confirm
-  let loadingContent
+  const pollRuns = []
+  let pollCleared = 0
   const unmountCallbacks = []
   state.useEventListen = vue.ref(() => {})
   state.eventEmitter = vue.ref({ emit: event => events.push(event) })
@@ -82,6 +82,8 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
     autoRefreshNormalFixedMode: true,
     autoRefreshWalkMode: true,
     autoRefreshWalkModePosLimit: 100,
+    pollRefreshEnabled,
+    pollRefreshInterval: 3,
     quickMovePaths: [],
     conf: { is_win: isWin, sd_cwd: '/' }
   })
@@ -105,25 +107,21 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
         success: text => messages.push(text),
         info: text => messages.push(String(text)),
         error: text => messages.push(String(text)),
-        loading: content => { loadingContent = content; return () => {} }
-      },
-      Modal: { confirm: options => { confirm = options } }
+        loading: () => () => {}
+      }
     },
     vue: { ...vue, onMounted() {}, onUnmounted: fn => unmountCallbacks.push(fn) },
     'vue3-ts-util': {
       delay: async () => {},
       ok: (value, text) => { if (!value) throw new Error(text) },
       useWatchDocument() {},
-      Task: { run: ({ action }) => { poll = action; return { clearTask() {} } } }
+      Task: { run: ({ action, pollInterval }) => { poll = action; pollRuns.push(pollInterval); return { clearTask() { pollCleared++ } } } }
     },
     '.': { useHookShareState: () => ({ toRefs: () => state }), stackCache: { get: () => undefined }, global, tagFilterSources: { custom: new Map(), prompt: new Map() } },
-    '@/components/numInput.vue': {},
     '@/util/path': Path,
     '@/util/scroller': { getVisibleRange: () => ({ start: 0, end: 20 }) },
     'multi-nprogress': {},
     'lodash-es': { last: items => items.at(-1), debounce: () => () => {}, cloneDeep: value => JSON.parse(JSON.stringify(value)) },
-    '@vueuse/core': { useLocalStorage: (_, initial) => vue.ref(initial) },
-    '@/util/const': { prefix: 'test-' }
   }
   const exports = {}
   runInNewContext(source, {
@@ -149,13 +147,15 @@ function setup({ mode = 'scanned', previewing = false, fetchFiles, walker, stack
       location.locInputValue.value = path
       await location.onLocEditEnter()
     },
-    disableWalkRefresh: () => loadingContent.children[1].props.onClick(),
     returnToIIB: () => listeners.get('returnToIIB')(),
-    poll: () => {
-      location.onPollRefreshClick()
-      confirm.onOk()
+    poll: async () => {
+      global.pollRefreshEnabled = true
+      await vue.nextTick()
       return poll()
-    }
+    },
+    pollTask: () => poll,
+    pollRuns: () => pollRuns,
+    pollCleared: () => pollCleared
   }
 }
 
@@ -165,7 +165,7 @@ for (const mode of ['scanned', 'scanned-fixed']) {
     await c.returnToIIB()
     assert.equal(c.fetchCount(), 1)
     assert.deepEqual(c.state.currPage.value.files, newFiles)
-    assert.deepEqual(c.messages, ['autoUpdate'])
+    assert.deepEqual(c.messages, []) // silent: no toast
   })
 }
 
@@ -194,7 +194,7 @@ test('previewing: applies immediately and keeps the preview on the same image', 
   assert.deepEqual(c.state.currPage.value.files, next)
   assert.equal(c.state.previewIdx.value, 1) // 预览跟到同一张图的新位置
   assert.equal(c.state.previewing.value, true) // 预览保持打开
-  assert.deepEqual(c.messages, ['autoUpdate'])
+  assert.deepEqual(c.messages, []) // silent: no toast
 })
 
 test('previewing: closes the preview when the viewed image disappears', async () => {
@@ -203,7 +203,7 @@ test('previewing: closes the preview when the viewed image disappears', async ()
   await c.returnToIIB()
   assert.deepEqual(c.state.currPage.value.files, newFiles)
   assert.equal(c.state.previewing.value, false)
-  assert.deepEqual(c.messages, ['autoUpdate'])
+  assert.deepEqual(c.messages, []) // silent: no toast
 })
 
 test('previewing walk: applies immediately and keeps the preview on the same image', async () => {
@@ -235,6 +235,49 @@ test('walk refresh disabled does not touch the walker', async () => {
   await c.returnToIIB()
   assert.equal(c.state.walker.value, walker)
   assert.deepEqual(c.events, [])
+})
+
+test('walk: scrolled past the position limit, the automatic refresh skips but polling still refreshes', async () => {
+  const walker = { isExpired: async () => true, seamlessRefresh: async () => ({ images: newFiles }) }
+  const c = setup({ mode: 'walk', walker })
+  c.global.autoRefreshWalkModePosLimit = 10 // visible range ends at 20
+  await c.returnToIIB()
+  assert.equal(c.state.walker.value, walker)
+  await c.poll()
+  assert.deepEqual(c.state.walker.value.images, newFiles)
+  assert.deepEqual(c.events, ['loadNextDir'])
+})
+
+test('polling refreshes even with automatic refresh turned off', async () => {
+  const c = setup()
+  c.global.autoRefreshNormalFixedMode = false
+  await c.poll()
+  assert.deepEqual(c.state.currPage.value.files, newFiles)
+})
+
+test('polling follows the saved setting: starts when on, restarts on interval change, stops when off', async () => {
+  const c = setup()
+  assert.equal(c.pollTask(), undefined)
+  assert.equal(c.location.polling.value, false)
+  await c.poll()
+  assert.equal(c.location.polling.value, true)
+  assert.deepEqual(c.state.currPage.value.files, newFiles)
+  assert.deepEqual(c.pollRuns(), [3000])
+  c.global.pollRefreshInterval = 10
+  await vue.nextTick()
+  assert.deepEqual(c.pollRuns(), [3000, 10000])
+  assert.equal(c.pollCleared(), 1)
+  c.global.pollRefreshEnabled = false
+  await vue.nextTick()
+  assert.equal(c.pollCleared(), 2)
+  assert.equal(c.location.polling.value, false)
+})
+
+test('polling already on in the saved setting starts at once', async () => {
+  const c = setup({ pollRefreshEnabled: true })
+  assert.deepEqual(c.pollRuns(), [3000])
+  c.unmount()
+  assert.equal(c.pollCleared(), 1)
 })
 
 // ---- 竞态保护 ----

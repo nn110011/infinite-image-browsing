@@ -6,11 +6,10 @@ import { t } from '@/i18n'
 import { DatabaseOutlined } from '@/icon'
 import { TagSearchTabPane, FuzzySearchTabPane, FileTransferTabPane, EmptyStartTabPane } from '@/store/useGlobalStore'
 import { copy2clipboardI18n, makeAsyncFunctionSingle, useGlobalEventListen } from '@/util'
-import { message, Modal } from 'ant-design-vue'
+import { message } from 'ant-design-vue'
 import { ref, watch, onMounted, h, computed, onUnmounted, nextTick } from 'vue'
 import { delay, ok, Task, useWatchDocument } from 'vue3-ts-util'
 import { useHookShareState, stackCache, global, tagFilterSources } from '.'
-import NumInput from '@/components/numInput.vue'
 
 import * as Path from '@/util/path'
 import { getVisibleRange } from '@/util/scroller'
@@ -19,8 +18,6 @@ import type Progress from 'nprogress'
 import NProgress from 'multi-nprogress'
 
 import { cloneDeep, debounce, last, uniqueId } from 'lodash-es'
-import { useLocalStorage } from '@vueuse/core'
-import { prefix } from '@/util/const'
 
 
 /**
@@ -313,70 +310,50 @@ export function useLocation () {
   /**
    * 上面那个是Force
    */
-  const lazyRefresh = (async (afterBack = false) => {
+  /**
+   * `polled`：来自用户手动开启的轮询刷新。用户明确要求定期检查，所以不受自动刷新开关和
+   * Walk 模式位置极限的限制（否则往下滚过极限后，新图片永远进不来）
+   */
+  const lazyRefresh = (async (afterBack = false, polled = false) => {
     // 预览期间也照常拉取：全屏预览已经是应用级组件，列表更新不会再销毁它，
     // 所以每次轮询都可以直接应用（只需把 previewIdx 跟到同一张图的新下标）。
     const version = ++autoRefreshVersion
     if (props.value.mode === 'walk' && walker.value) {
       const currentWalker = walker.value
       const currpos = getVisibleRange(scroller.value).end || 64
-      if (global.autoRefreshWalkMode &&
-        currpos < global.autoRefreshWalkModePosLimit &&
+      if ((polled || (global.autoRefreshWalkMode && currpos < global.autoRefreshWalkModePosLimit)) &&
         await currentWalker.isExpired() && version === autoRefreshVersion) {
-        const taskCancelled = ref(false)
-        const onDisable = () => {
-          taskCancelled.value = true
-          invalidateAutoRefresh()
-          global.autoRefreshWalkMode = false
-          hide()
-          message.success(t('walkModeAutoRefreshDisabled'))
-        }
-        const hide = message.loading(h('span', {}, [
-          t('autoUpdate'),
-          h('span', { onClick: onDisable, style: { paddingLeft: '16px', cursor: 'pointer', color: 'var(--primary-color)' } }, t('disable'))
-        ]), 0)
-        try {
-          const updatePromise = currentWalker.seamlessRefresh(currpos, taskCancelled).then((newWalker) => {
-            if (taskCancelled.value) return
-            // 立即应用；预览按 fullpath 找回新下标，找不到就关掉预览
-            const nextPreviewIdx = nextPreviewIndexAfterWalkerUpdate(newWalker)
-            applyAutoRefresh(version, nextPreviewIdx, () => {
-              walker.value = newWalker
-              eventEmitter.value.emit('loadNextDir') // 确认铺满和更新tag，显示期间还能执行
-            })
-          })
-          await Promise.all([updatePromise, delay(1500)]) // 最少显示1.5s
-        } finally {
-          hide()
-        }
+        // 后台静默更新，不弹提示（关掉自动刷新在全局设置里）
+        const newWalker = await currentWalker.seamlessRefresh(currpos, ref(false))
+        // 立即应用；预览按 fullpath 找回新下标，找不到就关掉预览
+        const nextPreviewIdx = nextPreviewIndexAfterWalkerUpdate(newWalker)
+        applyAutoRefresh(version, nextPreviewIdx, () => {
+          walker.value = newWalker
+          eventEmitter.value.emit('loadNextDir') // 确认铺满和更新tag，显示期间还能执行
+        })
       }
       return
     }
-    try {
-      if (!afterBack && !global.autoRefreshNormalFixedMode) {
-        return
-      }
-      if (!afterBack) np.value?.start()
-      const { files } = await getTargetFolderFiles(currLocation.value)
-      // 先比较有没有变化：没变化就什么都不做
-      const currFiles = last(stack.value)!.files
-      if (files.length === currFiles.length && files.every((f, i) => f.fullpath === currFiles[i].fullpath && f.date === currFiles[i].date)) {
-        return
-      }
-      // 立即更新；预览的那张图按 fullpath 找回新下标，预览继续停在同一张图上（找不到就关掉）
-      const nextPreviewIdx = nextPreviewIndexAfterListUpdate(files)
-      applyAutoRefresh(version, nextPreviewIdx, () => {
-        last(stack.value)!.files = files
-        if (!afterBack) message.success(t('autoUpdate'))
-      })
-    } finally {
-      if (!afterBack) np.value?.done()
+    if (!afterBack && !polled && !global.autoRefreshNormalFixedMode) {
+      return
     }
+    // 定期检查在后台静默进行：不显示进度条和提示
+    const { files } = await getTargetFolderFiles(currLocation.value)
+    // 先比较有没有变化：没变化就什么都不做
+    const currFiles = last(stack.value)!.files
+    if (files.length === currFiles.length && files.every((f, i) => f.fullpath === currFiles[i].fullpath && f.date === currFiles[i].date)) {
+      return
+    }
+    // 立即更新；预览的那张图按 fullpath 找回新下标，预览继续停在同一张图上（找不到就关掉）
+    const nextPreviewIdx = nextPreviewIndexAfterListUpdate(files)
+    applyAutoRefresh(version, nextPreviewIdx, () => {
+      last(stack.value)!.files = files
+    })
   })
 
   // 轮询和全局事件都没有调用方接收错误，这里兜底，避免自动刷新失败变成 unhandled rejection
-  const lazyRefreshSafely = (afterBack = false) =>
-    lazyRefresh(afterBack).catch((error) => {
+  const lazyRefreshSafely = (afterBack = false, polled = false) =>
+    lazyRefresh(afterBack, polled).catch((error) => {
       console.error('auto refresh failed', error)
     })
 
@@ -520,45 +497,24 @@ export function useLocation () {
   }
 }
 
-const usePollRefresh = (lazyRefresh: () => Promise<any>) => {
-  const clearCbs = ref([] as (() => void)[])
-  const polling = computed(() => clearCbs.value.length > 0)
-  onUnmounted(() => {
-    clearCbs.value.forEach(v => v())
-
-  })
-  const interval = useLocalStorage(prefix + 'poll-interval', 3)
-  const onPollRefreshClick = () => {
-    if (clearCbs.value.length) {
-      clearCbs.value.forEach(v => v())
-      clearCbs.value = []
-      return
-    }
-    Modal.confirm({
-      title: t('pollRefresh'),
-      width: 640,
-      content: () => h('div', {}, [
-        h('p', { class: 'uni-desc primary-bg' }, t('pollRefreshTip')),
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, [
-          h('span', {}, t('pollInterval') + '(s): '),
-          h(NumInput as any, {
-            min: 1,
-            max: 60 * 10,
-            modelValue: interval.value,
-            'onUpdate:modelValue': (v: number) => {
-              interval.value = v
-            }
-          })
-        ])
-      ]),
-      onOk: () => {
-        const { clearTask } = Task.run({ pollInterval: interval.value * 1000, action: lazyRefresh })
-        clearCbs.value.push(clearTask)
-      }
-    })
+/**
+ * 轮询刷新：由全局设置 pollRefreshEnabled / pollRefreshInterval 控制（会保存、刷新页面后仍然有效），
+ * 开关或间隔一变就重新开始
+ */
+const usePollRefresh = (lazyRefresh: (afterBack: boolean, polled: boolean) => Promise<any>) => {
+  let clearTask: (() => void) | undefined
+  const stop = () => {
+    clearTask?.()
+    clearTask = undefined
   }
+  watch(() => [global.pollRefreshEnabled, global.pollRefreshInterval] as const, ([enabled, interval]) => {
+    stop()
+    if (!enabled) return
+    const seconds = Math.max(1, Number(interval) || 3)
+    clearTask = Task.run({ pollInterval: seconds * 1000, action: () => lazyRefresh(false, true) }).clearTask
+  }, { immediate: true })
+  onUnmounted(stop)
   return {
-    onPollRefreshClick,
-    polling
+    polling: computed(() => !!global.pollRefreshEnabled)
   }
 }

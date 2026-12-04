@@ -114,6 +114,8 @@ export const zhHant: Partial<IIBI18nMap> = {
   gotIt: '知道了',
   pollInterval: '輪詢間隔',
   pollRefresh: '輪詢刷新',
+  pollRefreshOn: '每 {n} 秒檢查一次資料夾的變化（更多 → 輪詢刷新）',
+  pollRefreshSeconds: '秒',
   stopPollRefresh: '停止輪詢刷新',
   pollRefreshTip: '默認情況下你從其他TAB返回IIB時或者IIB的可見性發生改變時IIB都會自動刷新。這個功能是為了讓你一直呆在IIB內時他也能自動刷新，請慎重使用',
   restoreLastWorkspaceStateSuccess: '成功恢復上次工作區狀態',
