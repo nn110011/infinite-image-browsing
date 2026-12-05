@@ -602,6 +602,10 @@ const onActionMenuClick = (e: MenuInfo) => {
             </template>
           </a-dropdown>
           <a-button v-if="global.conf?.launch_mode !== 'server'"
+            @click="emit('contextMenuClick', { key: 'send2characterBuilder' } as MenuInfo, props.file, props.idx)">
+            {{ $t('sendToCharacterBuilder') }}
+          </a-button>
+          <a-button v-if="global.conf?.launch_mode !== 'server'"
             @click="emit('contextMenuClick', { key: 'send2txt2img' } as MenuInfo, props.file, props.idx)">
             {{ $t('sendToTxt2img') }}
           </a-button>
