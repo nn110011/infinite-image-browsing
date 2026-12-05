@@ -246,6 +246,7 @@ export const zhHans = {
   sendToCharacterBuilder: '发送到 Character Builder',
   noPromptInImage: '此图像没有提示词',
   sendTemplateToTxt2img: '发送模板到文生图',
+  sendTemplateToCharacterBuilder: '发送模板到 Character Builder',
   sendToImg2img: '发送到图生图',
   sendToInpaint: '发送到局部重绘',
   sendToControlNet: '发送到ControlNet',

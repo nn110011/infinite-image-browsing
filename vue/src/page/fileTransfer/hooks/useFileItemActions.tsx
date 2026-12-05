@@ -22,6 +22,7 @@ import { batchDownload, events, imgTransferBus, stackCache, tagStore, useEventLi
 import { openTiktokViewWithFiles } from '@/util/tiktokHelper'
 import { copyFilesAndUpdateViews, moveFilesAndUpdateViews } from './transferResult'
 import { getVisibleRange } from '@/util/scroller'
+import { readTemplates } from '@/util/promptTemplate'
 
 
 export function useFileItemActions (
@@ -301,7 +302,8 @@ export function useFileItemActions (
         imgTransferBus.postMessage({ ...preset, event: 'send_to_control_net', type, url: toRawFileUrl(file) })
         break
       }
-      case 'send2characterBuilder': {
+      case 'send2characterBuilder':
+      case 'sendTemplate2characterBuilder': {
         const info: string = (await q.pushAction(() => getImageGenerationInfo(file.fullpath)).res) || ''
         // infotext: prompt (may span lines), "Negative prompt: ..." (may span lines), then the "Steps: ..." line
         const lines = info.split('\n')
@@ -309,8 +311,17 @@ export function useFileItemActions (
         if (paramsAt < 0) paramsAt = lines.length
         const body = lines.slice(0, paramsAt)
         const negAt = body.findIndex((v) => v.startsWith('Negative prompt: '))
-        const positive = (negAt < 0 ? body : body.slice(0, negAt)).join('\n').trim()
-        const negative = negAt < 0 ? '' : body.slice(negAt).join('\n').slice('Negative prompt: '.length).trim()
+        let positive = (negAt < 0 ? body : body.slice(0, negAt)).join('\n').trim()
+        let negative = negAt < 0 ? '' : body.slice(negAt).join('\n').slice('Negative prompt: '.length).trim()
+        if (e.key === 'sendTemplate2characterBuilder') {
+          // the Dynamic Prompts templates; a side without one is sent as its prompt
+          const tpl = readTemplates(lines.slice(paramsAt).join('\n'))
+          if (tpl.positive === undefined && tpl.negative === undefined) {
+            message.info(t('regenerateNoTemplate'))
+          }
+          positive = tpl.positive?.trim() ?? positive
+          negative = tpl.negative?.trim() ?? negative
+        }
         if (!positive && !negative) {
           message.warn(t('noPromptInImage'))
           return

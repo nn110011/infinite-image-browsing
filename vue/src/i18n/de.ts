@@ -214,6 +214,7 @@ export const de: Partial<IIBI18nMap> = {
   sendToCharacterBuilder: 'Send to Character Builder',
   noPromptInImage: 'This image has no prompt',
   sendTemplateToTxt2img: 'Vorlage an Text-zu-Bild senden',
+  sendTemplateToCharacterBuilder: 'Vorlage an Character Builder senden',
   sendToImg2img: 'Senden an Bild-zu-Bild',
   sendToInpaint: 'Senden an Inpaint',
   sendToExtraFeatures: 'Senden an Extras',

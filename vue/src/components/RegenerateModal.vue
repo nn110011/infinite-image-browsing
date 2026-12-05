@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue'
 import { t } from '@/i18n'
 import { apiBase, getImageGenerationInfo } from '@/api'
 import { useGlobalEventListen, isImageFile } from '@/util'
+import { readTemplates } from '@/util/promptTemplate'
 
 /**
  * Regenerate: edit the prompt/parameters of an image and generate it in txt2img.
@@ -75,35 +76,14 @@ const splitInfotext = (info: string) => {
   }
 }
 
-// "Template" / "Negative Template" written by Dynamic Prompts, from the parameters line(s) (same rule as webui's re_param)
-const readTemplates = (paramsText: string) => {
-  const res: { positive?: string, negative?: string } = {}
-  const re = /\s*([\w\s\-/]+):\s*("(?:\\.|[^\\"])+"|[^,]*)(?:,|$)/g
-  for (const m of paramsText.matchAll(re)) {
-    const key = m[1].trim()
-    if (key !== 'Template' && key !== 'Negative Template') continue
-    let value = m[2].trim()
-    if (value.startsWith('"') && value.endsWith('"')) {
-      try {
-        value = JSON.parse(value)
-      } catch (e) {
-        value = value.slice(1, -1)
-      }
-    }
-    if (key === 'Template') res.positive = value
-    else res.negative = value
-  }
-  return res
-}
-
 const isCommentLine = (line: string) => /^\s*(#|\/\/)/.test(line)
 // a line that can come out differently: a {a|b} choice or a __wildcard__
 const hasVariant = (line: string) => /\{[^}]*\}|__[^_\s][^\s]*?__/.test(line)
 const same = (a: string, b: string) => a.trimEnd() === b.trimEnd()
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-// the lines a template line can produce, as a regexp: {a|b} -> one of the options, __x__ -> anything
-const variantRe = (tpl: string) => {
+// what a piece of a template can produce, as regexp source: {a|b} -> one of the options, __x__ -> anything
+const variantSrc = (tpl: string) => {
   let src = ''
   let rest = tpl
   const token = /\{([^{}]*)\}|__[^_\s][^\s]*?__/
@@ -120,12 +100,69 @@ const variantRe = (tpl: string) => {
   }
   src += escapeRe(rest)
   // spacing and commas around a choice are not reliable after expansion
-  src = src.replace(/\s+/g, '\\s*').replace(/,/g, ',?')
+  return src.replace(/\s+/g, '\\s*').replace(/,/g, '\\s*,?\\s*')
+}
+
+// the lines a template line can produce, as a regexp
+const variantRe = (tpl: string) => {
   try {
-    return new RegExp('^\\s*' + src + '\\s*$')
+    return new RegExp('^\\s*' + variantSrc(tpl) + '\\s*$')
   } catch (e) {
     return /^.*$/
   }
+}
+
+// parts of a line between commas; commas inside {} () [] stay in their part
+const splitTopLevel = (s: string) => {
+  const parts: string[] = []
+  let depth = 0
+  let start = 0
+  for (let k = 0; k < s.length; k++) {
+    const c = s[k]
+    if (c === '\\') k++
+    else if ('{(['.includes(c)) depth++
+    else if ('})]'.includes(c)) depth = Math.max(0, depth - 1)
+    else if (c === ',' && depth === 0) {
+      parts.push(s.slice(start, k))
+      start = k + 1
+    }
+  }
+  parts.push(s.slice(start))
+  return parts
+}
+
+/**
+ * A prompt line produced by a template line with a choice, laid out so that only the choice is
+ * commented: the tags before it, a blank line, "# <tag before>, <choice>", what it expanded to,
+ * a blank line, the tags after it. Returns null when the line does not match the template.
+ */
+const splitVariantLine = (tpl: string, line: string) => {
+  const parts = splitTopLevel(tpl)
+  if (!parts.some((p) => hasVariant(p))) return null
+  let m: RegExpMatchArray | null = null
+  try {
+    m = line.match(new RegExp('^' + parts.map((p) => `\\s*(${variantSrc(p)})\\s*`).join(',') + '$'))
+  } catch (e) {
+    return null
+  }
+  if (!m) return null
+  const blocks: string[][] = []
+  let plain: string[] = []
+  parts.forEach((part, k) => {
+    const text = m![k + 1].trim()
+    if (!hasVariant(part)) {
+      plain.push(text)
+      return
+    }
+    if (plain.length) blocks.push([plain.join(', ') + ','])
+    plain = []
+    const before = k > 0 ? parts[k - 1].trim() : ''
+    blocks.push([`# ${before ? `${before}, ` : ''}${part.trim()}`, text])
+  })
+  const tail = plain.join(', ').trim()
+  if (tail && tail !== ',') blocks.push([tail])
+  else if (plain.length) blocks[blocks.length - 1][1] += ',' // the line ended with a comma
+  return blocks.map((b) => b.join('\n')).join('\n\n')
 }
 
 /**
@@ -168,8 +205,7 @@ const addTemplateComments = (prompt: string, template?: string) => {
     const s = i < n && j < m ? score(i, j) : 0
     if (s && dp[i][j] === dp[i + 1][j + 1] + s) {
       flush()
-      if (s === 2) out.push(`# ${t[i]}`)
-      out.push(p[j])
+      out.push(s === 2 ? splitVariantLine(t[i], p[j]) ?? `# ${t[i]}\n${p[j]}` : p[j])
       i++
       j++
     } else if (i < n && (j >= m || dp[i + 1][j] >= dp[i][j + 1])) {

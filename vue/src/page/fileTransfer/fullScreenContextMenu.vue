@@ -546,6 +546,7 @@ const onActionMenuClick = (e: MenuInfo) => {
               <a-menu @click="onActionMenuClick">
                 <template v-if="global.conf?.launch_mode !== 'server'">
                   <a-menu-item key="send2characterBuilder">{{ $t('sendToCharacterBuilder') }}</a-menu-item>
+                  <a-menu-item key="sendTemplate2characterBuilder" v-if="hasPromptTemplate">{{ $t('sendTemplateToCharacterBuilder') }}</a-menu-item>
                   <a-menu-divider />
                   <a-menu-item key="send2txt2img">{{ $t('sendToTxt2img') }}</a-menu-item>
                   <a-menu-item key="send2img2img">{{ $t('sendToImg2img') }}</a-menu-item>
@@ -604,6 +605,10 @@ const onActionMenuClick = (e: MenuInfo) => {
           <a-button v-if="global.conf?.launch_mode !== 'server'"
             @click="emit('contextMenuClick', { key: 'send2characterBuilder' } as MenuInfo, props.file, props.idx)">
             {{ $t('sendToCharacterBuilder') }}
+          </a-button>
+          <a-button v-if="global.conf?.launch_mode !== 'server' && hasPromptTemplate"
+            @click="emit('contextMenuClick', { key: 'sendTemplate2characterBuilder' } as MenuInfo, props.file, props.idx)">
+            {{ $t('sendTemplateToCharacterBuilder') }}
           </a-button>
           <a-button v-if="global.conf?.launch_mode !== 'server'"
             @click="emit('contextMenuClick', { key: 'send2txt2img' } as MenuInfo, props.file, props.idx)">

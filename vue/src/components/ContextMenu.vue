@@ -36,6 +36,7 @@ const tags = computed(() => {
   <a-menu @click="emit('contextMenuClick', $event, file, idx)">
     <template v-if="file.type === 'file' && isImageFile(file.name) && global.conf?.launch_mode !== 'server'">
       <a-menu-item key="send2characterBuilder">{{ $t('sendToCharacterBuilder') }}</a-menu-item>
+      <a-menu-item key="sendTemplate2characterBuilder">{{ $t('sendTemplateToCharacterBuilder') }}</a-menu-item>
       <a-menu-divider />
     </template>
     <a-menu-item key="deleteFiles">{{ $t('deleteSelected') }}</a-menu-item>

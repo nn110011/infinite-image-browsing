@@ -273,6 +273,7 @@ export const zhHant: Partial<IIBI18nMap> = {
   sendToCharacterBuilder: '發送到 Character Builder',
   noPromptInImage: '此圖像沒有提示詞',
   sendTemplateToTxt2img: '發送模板到文生圖',
+  sendTemplateToCharacterBuilder: '發送模板到 Character Builder',
   sendToImg2img: '發送到圖生圖',
   sendToInpaint: '發送到局部重繪',
   sendToControlNet: '發送到ControlNet',

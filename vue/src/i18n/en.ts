@@ -474,6 +474,7 @@ You can specify which snapshot to restore to when starting IIB in the global set
   sendToCharacterBuilder: 'Send to Character Builder',
   noPromptInImage: 'This image has no prompt',
   sendTemplateToTxt2img: 'Send template to txt2img',
+  sendTemplateToCharacterBuilder: 'Send template to Character Builder',
   sendToImg2img: 'Send to img2img',
   sendToInpaint: 'Send to Inpaint',
   sendToBatchDownload: 'Send to BatchDownload',
