@@ -301,6 +301,23 @@ export function useFileItemActions (
         imgTransferBus.postMessage({ ...preset, event: 'send_to_control_net', type, url: toRawFileUrl(file) })
         break
       }
+      case 'send2characterBuilder': {
+        const info: string = (await q.pushAction(() => getImageGenerationInfo(file.fullpath)).res) || ''
+        // infotext: prompt (may span lines), "Negative prompt: ..." (may span lines), then the "Steps: ..." line
+        const lines = info.split('\n')
+        let paramsAt = lines.findIndex((v) => /^Steps: /.test(v))
+        if (paramsAt < 0) paramsAt = lines.length
+        const body = lines.slice(0, paramsAt)
+        const negAt = body.findIndex((v) => v.startsWith('Negative prompt: '))
+        const positive = (negAt < 0 ? body : body.slice(0, negAt)).join('\n').trim()
+        const negative = negAt < 0 ? '' : body.slice(negAt).join('\n').slice('Negative prompt: '.length).trim()
+        if (!positive && !negative) {
+          message.warn(t('noPromptInImage'))
+          return
+        }
+        imgTransferBus.postMessage({ ...preset, event: 'send_to_character_builder', positive, negative })
+        break
+      }
       case 'send2outpaint': {
 
         imageGenInfo.value = await q.pushAction(() => getImageGenerationInfo(file.fullpath)).res

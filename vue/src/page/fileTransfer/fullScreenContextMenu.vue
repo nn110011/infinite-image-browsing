@@ -545,6 +545,8 @@ const onActionMenuClick = (e: MenuInfo) => {
             <template #overlay>
               <a-menu @click="onActionMenuClick">
                 <template v-if="global.conf?.launch_mode !== 'server'">
+                  <a-menu-item key="send2characterBuilder">{{ $t('sendToCharacterBuilder') }}</a-menu-item>
+                  <a-menu-divider />
                   <a-menu-item key="send2txt2img">{{ $t('sendToTxt2img') }}</a-menu-item>
                   <a-menu-item key="send2img2img">{{ $t('sendToImg2img') }}</a-menu-item>
                   <a-menu-item key="send2inpaint">{{ $t('sendToInpaint') }}</a-menu-item>

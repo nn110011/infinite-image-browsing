@@ -243,6 +243,8 @@ export const zhHans = {
   copySourceFilePreviewLink: '复制源文件预览链接',
   viewGenerationInfo: '查看生成信息(prompt等)',
   sendToTxt2img: '发送到文生图',
+  sendToCharacterBuilder: '发送到 Character Builder',
+  noPromptInImage: '此图像没有提示词',
   sendTemplateToTxt2img: '发送模板到文生图',
   sendToImg2img: '发送到图生图',
   sendToInpaint: '发送到局部重绘',

@@ -13,7 +13,7 @@ Promise.resolve().then(async () => {
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Infinite Image Browsing</title>
-    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-281f3024.js"></script>
+    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-51ce5695.js"></script>
     <link rel="stylesheet" href="/infinite_image_browsing/fe-static/assets/index-cbc50d4b.css">
   </head>
 
@@ -267,6 +267,16 @@ Promise.resolve().then(async () => {
           console.error('iib regenerate failed', e)
           postRegenStatus(data, 'error', String(e?.message ?? e))
         })
+        break
+      }
+      case 'send_to_character_builder': {
+        // sd-prompt-lab's Character Builder: it switches to its tab and replaces its tags
+        const send = window.sdPromptLabSendToCharacterBuilder
+        if (typeof send !== 'function') {
+          console.error('iib: sd-prompt-lab Character Builder is not installed')
+          break
+        }
+        await send({ positive: data.positive, negative: data.negative })
         break
       }
       case 'send_to_outpaint': {
