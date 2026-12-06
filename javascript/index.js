@@ -13,8 +13,8 @@ Promise.resolve().then(async () => {
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Infinite Image Browsing</title>
-    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-f1fe3435.js"></script>
-    <link rel="stylesheet" href="/infinite_image_browsing/fe-static/assets/index-9276d124.css">
+    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-0c4800cf.js"></script>
+    <link rel="stylesheet" href="/infinite_image_browsing/fe-static/assets/index-fc654388.css">
   </head>
 
   <body>

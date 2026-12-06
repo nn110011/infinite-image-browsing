@@ -480,6 +480,7 @@ export const zhHans = {
   gridFileInfo: '大小 / 日期',
   gridChangeIcons: '变更图标',
   highlightViewedFiles: '高亮已查看的文件',
+  showTiktokViewButton: '显示 TikTok 视图按钮',
   clearViewedHistory: '清除查看记录',
   viewedHistoryCleared: '查看记录已清除',
   defaultGridCellWidth: '默认缩略图档位',

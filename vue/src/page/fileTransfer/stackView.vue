@@ -449,7 +449,7 @@ onMounted(() => {
           <a-tooltip v-if="polling" :title="$t('pollRefreshOn', { n: global.pollRefreshInterval })">
             <span class="poll-indicator" data-testid="poll-indicator"><SyncOutlined /> {{ global.pollRefreshInterval }}s</span>
           </a-tooltip>
-          <a class="opt" @click.prevent="onTiktokViewClick">{{ $t('TikTok View') }}</a>
+          <a class="opt" @click.prevent="onTiktokViewClick" v-if="global.showTiktokViewButton">{{ $t('TikTok View') }}</a>
           <a class="opt" @click.prevent="openSmartOrganizeConfig(currLocation)" :title="$t('smartOrganizeHint')">{{ $t('smartOrganize') }}</a>
           <a-dropdown>
             <a class="opt" @click.prevent>
@@ -530,6 +530,9 @@ onMounted(() => {
                   </a-form-item>
                   <a-form-item :label="$t('highlightViewedFiles')">
                     <a-switch v-model:checked="global.highlightViewedFiles" />
+                  </a-form-item>
+                  <a-form-item :label="$t('showTiktokViewButton')">
+                    <a-switch v-model:checked="global.showTiktokViewButton" />
                   </a-form-item>
                   <a-form-item :label="$t('showChangeIndicators')">
                     <a-switch v-model:checked="changeIndchecked" @click="getRawGenParams" />

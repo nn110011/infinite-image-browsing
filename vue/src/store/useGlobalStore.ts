@@ -221,6 +221,7 @@ export const presistKeys = [
   'gridShowFileInfo',
   'gridShowChangeIndicator',
   'highlightViewedFiles',
+  'showTiktokViewButton',
   'promptTagFilterMuted',
   'darkModeControl',
   'dontShowAgainNewImgOpts',
@@ -484,6 +485,8 @@ export const useGlobalStore = defineStore(
       gridShowChangeIndicator: ref(true),
       /** grid cell: tint files already opened once (see useViewedStore) */
       highlightViewedFiles: ref(true),
+      /** folder view toolbar: show the TikTok View button */
+      showTiktokViewButton: ref(true),
       /** prompt tags left out of the tag filter's suggestions (quality tags nobody filters by) */
       promptTagFilterMuted: ref<string[]>([
         'masterpiece', 'best quality', 'amazing quality', 'high quality', 'very aesthetic', 'absurdres', 'highres', 'newest'

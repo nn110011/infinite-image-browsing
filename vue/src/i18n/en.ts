@@ -243,6 +243,7 @@ You can specify which snapshot to restore to when starting IIB in the global set
   gridFileInfo: 'Size / date',
   gridChangeIcons: 'Change icons',
   highlightViewedFiles: 'Highlight Viewed Files',
+  showTiktokViewButton: 'Show TikTok View Button',
   clearViewedHistory: 'Clear viewed history',
   viewedHistoryCleared: 'Viewed history cleared',
   defaultGridCellWidth: 'Default Thumbnail Size Level',

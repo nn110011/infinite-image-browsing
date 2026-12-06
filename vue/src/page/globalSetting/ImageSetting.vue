@@ -80,6 +80,9 @@ watch(() => [g.enableThumbnail, g.gridThumbnailResolution], debounce(async () =>
       {{ t('clearViewedHistory') }} ({{ viewedStore.viewed.size }})
     </a-button>
   </a-form-item>
+  <a-form-item :label="t('showTiktokViewButton')">
+    <a-switch v-model:checked="g.showTiktokViewButton" />
+  </a-form-item>
   <a-form-item :label="t('tagFilterMutedTags')">
     <a-select v-model:value="g.promptTagFilterMuted" mode="tags" :open="false" :token-separators="[',']"
       style="width: 100%" />
