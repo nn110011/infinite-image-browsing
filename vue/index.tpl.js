@@ -250,10 +250,10 @@ Promise.resolve().then(async () => {
         break
       }
       case 'send_to_character_builder': {
-        // sd-prompt-lab's Character Builder: it switches to its tab and replaces its tags
-        const send = window.sdPromptLabSendToCharacterBuilder
+        // sd-prompt-lab's Builder: it switches to its tab and replaces both the Character tags and the Prompt lines
+        const send = window.sdPromptLabSendToBuilder || window.sdPromptLabSendToCharacterBuilder
         if (typeof send !== 'function') {
-          console.error('iib: sd-prompt-lab Character Builder is not installed')
+          console.error('iib: sd-prompt-lab Builder is not installed')
           break
         }
         await send({ positive: data.positive, negative: data.negative })

@@ -1,0 +1,1 @@
+import{br as i,bb as t,ev as f,bf as n}from"./index-3a6eccee.js";function u(e,s,r){if(!i(r))return!1;var a=typeof s;return(a=="number"?t(r)&&f(s,r.length):a=="string"&&s in r)?n(r[s],e):!1}export{u as i};

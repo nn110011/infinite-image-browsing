@@ -13,7 +13,7 @@ Promise.resolve().then(async () => {
     <link rel="icon" href="/favicon.ico" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Infinite Image Browsing</title>
-    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-0c4800cf.js"></script>
+    <script type="module" crossorigin src="/infinite_image_browsing/fe-static/assets/index-3a6eccee.js"></script>
     <link rel="stylesheet" href="/infinite_image_browsing/fe-static/assets/index-fc654388.css">
   </head>
 
@@ -270,10 +270,10 @@ Promise.resolve().then(async () => {
         break
       }
       case 'send_to_character_builder': {
-        // sd-prompt-lab's Character Builder: it switches to its tab and replaces its tags
-        const send = window.sdPromptLabSendToCharacterBuilder
+        // sd-prompt-lab's Builder: it switches to its tab and replaces both the Character tags and the Prompt lines
+        const send = window.sdPromptLabSendToBuilder || window.sdPromptLabSendToCharacterBuilder
         if (typeof send !== 'function') {
-          console.error('iib: sd-prompt-lab Character Builder is not installed')
+          console.error('iib: sd-prompt-lab Builder is not installed')
           break
         }
         await send({ positive: data.positive, negative: data.negative })
