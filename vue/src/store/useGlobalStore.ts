@@ -222,6 +222,7 @@ export const presistKeys = [
   'gridShowChangeIndicator',
   'highlightViewedFiles',
   'showTiktokViewButton',
+  'showAiOrganizeButton',
   'promptTagFilterMuted',
   'darkModeControl',
   'dontShowAgainNewImgOpts',
@@ -487,6 +488,8 @@ export const useGlobalStore = defineStore(
       highlightViewedFiles: ref(true),
       /** folder view toolbar: show the TikTok View button */
       showTiktokViewButton: ref(true),
+      /** folder view toolbar: show the AI Organize button */
+      showAiOrganizeButton: ref(true),
       /** prompt tags left out of the tag filter's suggestions (quality tags nobody filters by) */
       promptTagFilterMuted: ref<string[]>([
         'masterpiece', 'best quality', 'amazing quality', 'high quality', 'very aesthetic', 'absurdres', 'highres', 'newest'

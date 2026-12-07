@@ -190,6 +190,7 @@ export const zhHant: Partial<IIBI18nMap> = {
   gridChangeIcons: '變更圖示',
   highlightViewedFiles: '醒目標示已檢視的檔案',
   showTiktokViewButton: '顯示 TikTok 檢視按鈕',
+  showAiOrganizeButton: '顯示 AI 整理按鈕',
   clearViewedHistory: '清除檢視紀錄',
   viewedHistoryCleared: '檢視紀錄已清除',
   exit: '退出',
